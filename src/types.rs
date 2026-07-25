@@ -1,0 +1,25 @@
+pub struct LsFlags {
+    pub l: bool,
+    pub a: bool,
+    pub f: bool,
+    pub path: Vec<String>,
+}
+
+pub struct RmFlag {
+    pub r: bool,
+    pub path: Vec<String>,
+}
+
+pub enum Command {
+Echo(Vec<String>),
+    Cd(String),
+    Ls(LsFlags),
+    Pwd,
+    Cat(Vec<String>),
+    Cp(String, String),
+    Rm(RmFlag),
+    Mv(String, String),
+    Mkdir(Vec<String>),
+    Exit,
+    Unknown(String),
+}
