@@ -11,9 +11,7 @@ zero-shell/
     │   └── mod.rs       # Main parser logic: Splits raw user input and converts it into Command Enums
     │
     ├── ui/              
-    │   ├── mod.rs       # UI module exporter
-    │   ├── banner.rs    # Displays the initial ASCII art welcome message (0-SHELL)
-    │   └── prompt.rs    # Handles the dynamic, colorized shell prompt (e.g., current path)
+    │   └── mod.rs       # UI module: Handles the ASCII welcome banner and the dynamic shell prompt
     │
     └── commands/        
         ├── mod.rs       # Commands module exporter: Aggregates all command modules
