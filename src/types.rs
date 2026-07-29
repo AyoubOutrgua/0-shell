@@ -22,11 +22,17 @@ Echo(Vec<String>),
     Mkdir(Vec<String>),
     Exit,
     Unknown(String),
+    Empty,
 }
 
- #[derive(PartialEq)]
+#[derive(PartialEq)]
 pub enum ParseState {
     Complete,
     IncomplateQuotes,
     IncomplateLineContinuation,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum CommandError {
+    MultiArgs(String),
 }

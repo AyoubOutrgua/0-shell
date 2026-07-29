@@ -1,6 +1,7 @@
 mod ui;
 mod parser;
 mod types;
+mod commands;
 
 use std::io;
 use std::io::Write;
