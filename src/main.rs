@@ -1,8 +1,12 @@
 mod ui;
 mod parser;
+mod types;
+
 use std::io;
+use std::io::Write;
 use crate::ui::{print_welcome, display};
 use crate::parser::{parse_input};
+use crate::types::ParseState;
 
 fn main() {
     print_welcome();
@@ -11,6 +15,17 @@ fn main() {
         let mut input = String::new();
         io::stdin().read_line(&mut input)
         .expect("Failed to read line");
-        parse_input(&mut input)
+        let mut parse_state: ParseState = parse_input(&mut input);
+        while parse_state == ParseState::IncomplateQuotes || parse_state == ParseState::IncomplateLineContinuation {
+            print!("> ");
+            io::stdout().flush().unwrap();
+            if parse_state == ParseState::IncomplateLineContinuation {
+                input = input.trim_end_matches('\n').to_string();
+                input = input.trim_end_matches('\\').to_string();
+            }
+            io::stdin().read_line(&mut input)
+            .expect("Failed to read line");
+            parse_state = parse_input(&mut input);
+        }
     }
 }

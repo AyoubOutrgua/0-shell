@@ -1,7 +1,9 @@
-pub fn parse_input(str: &mut String) {
+use crate::types::ParseState;
+
+pub fn parse_input(str: &mut String) -> ParseState {
     if str.trim().is_empty() {
         println!("Is Empty");
-        return 
+        return ParseState::Complete;
     }
     let mut tokens: Vec<String> = Vec::new();
     let mut escaped = false;
@@ -32,14 +34,20 @@ pub fn parse_input(str: &mut String) {
                 }
             }
         } else {
-            println!("**** {}",c);
             current_word.push(c)
         }
     }
     if !current_word.is_empty() {
         tokens.push(current_word.clone());
     }
+    if in_single_quotes || in_duble_quotes {
+        return ParseState::IncomplateQuotes;
+    }
+    if escaped {
+        return ParseState::IncomplateLineContinuation;
+    }
     println!("======================================");
     println!("{:?}",tokens);
     println!("======================================");
+    ParseState::Complete
 }

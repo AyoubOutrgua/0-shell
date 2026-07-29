@@ -23,3 +23,10 @@ Echo(Vec<String>),
     Exit,
     Unknown(String),
 }
+
+ #[derive(PartialEq)]
+pub enum ParseState {
+    Complete,
+    IncomplateQuotes,
+    IncomplateLineContinuation,
+}
