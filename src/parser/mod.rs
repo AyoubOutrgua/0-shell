@@ -1,8 +1,10 @@
-use crate::types::ParseState;
+pub mod parse_commands;
+use crate::types::{ParseState, Command, CommandError};
+use crate::commands::{execute};
+use crate::parser::parse_commands::{parse_pwd};
 
 pub fn parse_input(str: &mut String) -> ParseState {
     if str.trim().is_empty() {
-        println!("Is Empty");
         return ParseState::Complete;
     }
     let mut tokens: Vec<String> = Vec::new();
@@ -46,8 +48,53 @@ pub fn parse_input(str: &mut String) -> ParseState {
     if escaped {
         return ParseState::IncomplateLineContinuation;
     }
-    println!("======================================");
-    println!("{:?}",tokens);
-    println!("======================================");
+    // println!("======================================");
+    // println!("{:?}",tokens);
+    // println!("======================================");
+    match parse_command(&mut tokens) {
+        Ok(cmd) => execute(cmd),
+        Err(err) => println!("{:?}", err),
+    }
     ParseState::Complete
+}
+
+pub fn parse_command(tokens: &mut Vec<String>) -> Result<Command, CommandError> {
+    if tokens.is_empty() {
+        return Ok(Command::Empty);
+    }
+    let first_args = tokens.remove(0);
+    let command = match first_args.as_str() {
+        // "cd" => {
+    
+        // },
+        // "ls" => {
+    
+        // },
+        "pwd" => {
+            parse_pwd(tokens)?;
+            Ok(Command::Pwd)
+        },
+        // "cat" => {
+    
+        // },
+        // "cp" => {
+    
+        // },
+        // "rm" => {
+    
+        // },
+        // "mv" => {
+    
+        // },
+        // "mkdir" => {
+    
+        // },
+        // "exit" => {
+    
+        // },
+        _ => {
+            Ok(Command::Unknown(first_args))
+        },
+    };
+    command
 }
