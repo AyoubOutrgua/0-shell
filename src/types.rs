@@ -12,7 +12,7 @@ pub struct RmFlag {
 
 pub enum Command {
     Echo(Vec<String>),
-    Cd(String),
+    Cd(Vec<String>),
     Ls(LsFlags),
     Pwd,
     Cat(Vec<String>),
