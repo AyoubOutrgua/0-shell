@@ -35,4 +35,5 @@ pub enum ParseState {
 #[derive(Debug, PartialEq)]
 pub enum CommandError {
     MultiArgs(String),
+    MissingArgument(String),
 }
