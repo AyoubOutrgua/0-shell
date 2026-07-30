@@ -11,7 +11,7 @@ pub struct RmFlag {
 }
 
 pub enum Command {
-Echo(Vec<String>),
+    Echo(Vec<String>),
     Cd(String),
     Ls(LsFlags),
     Pwd,

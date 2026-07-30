@@ -51,19 +51,22 @@ pub fn parse_input(str: &mut String) -> ParseState {
     // println!("======================================");
     // println!("{:?}",tokens);
     // println!("======================================");
-    match parse_command(&mut tokens) {
+    match parse_command(tokens) {
         Ok(cmd) => execute(cmd),
         Err(err) => println!("{:?}", err),
     }
     ParseState::Complete
 }
 
-pub fn parse_command(tokens: &mut Vec<String>) -> Result<Command, CommandError> {
+pub fn parse_command(mut tokens: Vec<String>) -> Result<Command, CommandError> {
     if tokens.is_empty() {
         return Ok(Command::Empty);
     }
     let first_args = tokens.remove(0);
     let command = match first_args.as_str() {
+        "echo" => {
+            Ok(Command::Echo(tokens))
+        },
         // "cd" => {
     
         // },
