@@ -1,7 +1,7 @@
 pub mod parse_commands;
 use crate::types::{ParseState, Command, CommandError};
 use crate::commands::{execute};
-use crate::parser::parse_commands::{parse_pwd};
+use crate::parser::parse_commands::{parse_pwd, parse_exit};
 
 pub fn parse_input(str: &mut String) -> ParseState {
     if str.trim().is_empty() {
@@ -92,9 +92,10 @@ pub fn parse_command(mut tokens: Vec<String>) -> Result<Command, CommandError> {
         // "mkdir" => {
     
         // },
-        // "exit" => {
-    
-        // },
+        "exit" => {
+            parse_exit(tokens)?;
+            Ok(Command::Exit)
+        },
         _ => {
             Ok(Command::Unknown(first_args))
         },
