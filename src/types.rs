@@ -10,6 +10,12 @@ pub struct RmFlag {
     pub path: Vec<String>,
 }
 
+impl RmFlag {
+    pub fn new(r: bool, path: Vec<String>) -> Self {
+        Self { r, path }
+    }
+}
+
 pub enum Command {
     Echo(Vec<String>),
     Cd(Vec<String>),

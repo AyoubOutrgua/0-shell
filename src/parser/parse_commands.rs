@@ -1,4 +1,5 @@
-use crate::types::{CommandError};
+use crate::types::{CommandError, RmFlag};
+
 pub fn require_no_arguments(tokens: Vec<String>, cmd: &str) -> Result<(), CommandError> {
     if !tokens.is_empty() {
         return Err(CommandError::MultiArgs(
@@ -37,4 +38,18 @@ pub fn parse_cd(tokens: &[String]) -> Result<(), CommandError> {
         ));
     }
     Ok(())
+}
+
+pub fn parse_rm(mut tokens: Vec<String>) -> Result<RmFlag, CommandError> {
+    let has_r = tokens.iter().any(|token| token == "-r");
+    
+    tokens.retain(|token| token != "-r");
+
+    match require_arguments(&tokens, "rm") {
+        Ok(_) => {
+            let rm = RmFlag::new(has_r, tokens);
+            Ok(rm)    
+        },
+        Err(err) => Err(err)
+    }
 }
