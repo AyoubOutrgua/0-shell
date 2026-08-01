@@ -42,4 +42,5 @@ pub enum ParseState {
 pub enum CommandError {
     MultiArgs(String),
     MissingArgument(String),
+    InvalidOption(String),
 }

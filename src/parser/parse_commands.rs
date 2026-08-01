@@ -41,15 +41,21 @@ pub fn parse_cd(tokens: &[String]) -> Result<(), CommandError> {
 }
 
 pub fn parse_rm(mut tokens: Vec<String>) -> Result<RmFlag, CommandError> {
-    let has_r = tokens.iter().any(|token| token == "-r");
-    
-    tokens.retain(|token| token != "-r");
+    let mut has_r = false;
+    let mut paths = Vec::new();
 
-    match require_arguments(&tokens, "rm") {
-        Ok(_) => {
-            let rm = RmFlag::new(has_r, tokens);
-            Ok(rm)    
-        },
-        Err(err) => Err(err)
+    for token in tokens {
+        if token == "-r" {
+            has_r = true;
+        } else if token.starts_with('-') {
+            return Err(CommandError::InvalidOption(
+                format!("rm: invalid option '{}'", token)
+            ));
+        } else {
+            paths.push(token);
+        }
     }
+
+    require_arguments(&paths, "rm")?;
+    Ok(RmFlag::new(has_r, paths))    
 }
