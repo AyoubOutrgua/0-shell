@@ -16,13 +16,24 @@ impl RmFlag {
     }
 }
 
+pub struct CpArgs {
+    pub sources: Vec<String>,
+    pub destination: String,
+}
+
+impl CpArgs {
+    pub fn new(sources: Vec<String>, destination: String) -> Self {
+        Self { sources, destination }
+    }
+}
+
 pub enum Command {
     Echo(Vec<String>),
     Cd(Vec<String>),
     Ls(LsFlags),
     Pwd,
     Cat(Vec<String>),
-    Cp(String, String),
+    Cp(CpArgs),
     Rm(RmFlag),
     Mv(String, String),
     Mkdir(Vec<String>),

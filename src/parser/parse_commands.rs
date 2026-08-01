@@ -1,4 +1,4 @@
-use crate::types::{CommandError, RmFlag};
+use crate::types::{CommandError, RmFlag, CpArgs};
 
 pub fn require_no_arguments(tokens: Vec<String>, cmd: &str) -> Result<(), CommandError> {
     if !tokens.is_empty() {
@@ -40,7 +40,7 @@ pub fn parse_cd(tokens: &[String]) -> Result<(), CommandError> {
     Ok(())
 }
 
-pub fn parse_rm(mut tokens: Vec<String>) -> Result<RmFlag, CommandError> {
+pub fn parse_rm(tokens: Vec<String>) -> Result<RmFlag, CommandError> {
     let mut has_r = false;
     let mut paths = Vec::new();
 
@@ -58,4 +58,18 @@ pub fn parse_rm(mut tokens: Vec<String>) -> Result<RmFlag, CommandError> {
 
     require_arguments(&paths, "rm")?;
     Ok(RmFlag::new(has_r, paths))    
+}
+
+pub fn parse_cp(mut tokens: Vec<String>) -> Result<CpArgs, CommandError> {
+    require_arguments(&tokens, "cp")?;
+
+    if tokens.len() == 1 {
+        return Err(CommandError::MissingArgument(
+            format!("cp: missing destination")
+        ));
+    }
+
+    let destination = tokens.pop().unwrap();
+    let cp = CpArgs::new(tokens, destination);
+    Ok(cp)
 }
