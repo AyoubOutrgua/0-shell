@@ -78,9 +78,9 @@ pub fn parse_command(mut tokens: Vec<String>) -> Result<Command, CommandError> {
             parse_pwd(tokens)?;
             Ok(Command::Pwd)
         },
-        // "cat" => {
-    
-        // },
+        "cat" => {
+            Ok(Command::Cat(tokens))
+        },
         // "cp" => {
     
         // },
