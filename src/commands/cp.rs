@@ -10,8 +10,18 @@ pub fn execute_cp(cp: CpArgs) {
     if destination_path.exists() {
         if destination_path.is_file() {
             copy_to_file(source, destination_path)
+        } else if destination_path.is_dir() {
+            for item in source {
+                let source_path = Path::new(&item);
+                if let Some(name) = source_path.file_name() {
+                    let new_path = destination_path.join(name);
+                    copy(&item, &new_path);
+                } else {
+                    println!("cp: invalid source '{}'", item);
+                }
+            }
         } else {
-
+            println!("unsupported destination");
         }
     } else {
         copy_to_file(source, destination_path)
@@ -21,7 +31,7 @@ pub fn execute_cp(cp: CpArgs) {
 fn copy(source: &str, destination: &Path) {
     match std::fs::copy(source, destination) {
         Ok(_) => (),
-        Err(err) => println!("cp: {}", err),
+        Err(err) => println!("cp: '{}' {}", source, err),
     }
 }
 
