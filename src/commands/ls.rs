@@ -176,19 +176,22 @@ pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
     (user, group)
 }
 
-pub fn format_date(modified: SystemTime) -> String {
-    let now = SystemTime::now();
-    let datetime : DateTime<Local> = modified.into();
-    let six_months = Duration::from_sercs(180*24*60*60);
+use chrono::{DateTime, Local};
+use std::time::{Duration, SystemTime};
 
-    let is_old_or_future = match now.duration_since(modified) {
-        Ok(duration) => duration > six_months,
+pub fn format_file_date(modified_time: SystemTime) -> String {
+    let current_time = SystemTime::now();
+    let local_datetime: DateTime<Local> = modified_time.into();
+    let six_months_duration = Duration::from_secs(180 * 24 * 60 * 60);
+
+    let is_older_than_six_months_or_future = match current_time.duration_since(modified_time) {
+        Ok(elapsed_duration) => elapsed_duration > six_months_duration,
         Err(_) => true,
     };
 
-    if is_old_or_future {
-        datetime.format("%b %e  %Y").to_string()
-    }else {
-       datetime.format("%b %e %H:%M").to_string() 
+    if is_older_than_six_months_or_future {
+        local_datetime.format("%b %e  %Y").to_string()
+    } else {
+        local_datetime.format("%b %e %H:%M").to_string()
     }
 }
