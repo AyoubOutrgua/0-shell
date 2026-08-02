@@ -1,23 +1,4 @@
-use crate::types::{CommandError, RmFlag, CpArgs};
-
-pub fn require_no_arguments(tokens: Vec<String>, cmd: &str) -> Result<(), CommandError> {
-    if !tokens.is_empty() {
-        return Err(CommandError::MultiArgs(
-            format!("{}: too many arguments", cmd)
-        ));
-    }
-    Ok(())
-}
-
-pub fn require_arguments(tokens: &[String], cmd: &str) -> Result<(), CommandError> {
-    if tokens.is_empty() {
-        return Err(CommandError::MissingArgument(
-            format!("{}: missing operand", cmd)
-        ));
-    }
-    Ok(())
-}
-
+use crate::types::{CommandError, RmFlag, CpArgs, MvArgs};
 
 pub fn parse_pwd(tokens: Vec<String>) -> Result<(), CommandError> {
     require_no_arguments(tokens, "pwd")
@@ -63,13 +44,47 @@ pub fn parse_rm(tokens: Vec<String>) -> Result<RmFlag, CommandError> {
 pub fn parse_cp(mut tokens: Vec<String>) -> Result<CpArgs, CommandError> {
     require_arguments(&tokens, "cp")?;
 
-    if tokens.len() == 1 {
-        return Err(CommandError::MissingArgument(
-            format!("cp: missing destination")
-        ));
-    }
+    require_destination(&tokens, "cp")?;
 
     let destination = tokens.pop().unwrap();
     let cp = CpArgs::new(tokens, destination);
     Ok(cp)
+}
+
+pub fn parse_mv(mut tokens: Vec<String>) -> Result<MvArgs, CommandError> {
+    require_arguments(&tokens, "mv")?;
+
+    require_destination(&tokens, "mv")?;
+
+    let destination = tokens.pop().unwrap();
+    let mv = MvArgs::new(tokens, destination);
+    Ok(mv)
+}
+
+
+pub fn require_no_arguments(tokens: Vec<String>, cmd: &str) -> Result<(), CommandError> {
+    if !tokens.is_empty() {
+        return Err(CommandError::MultiArgs(
+            format!("{}: too many arguments", cmd)
+        ));
+    }
+    Ok(())
+}
+
+pub fn require_arguments(tokens: &[String], cmd: &str) -> Result<(), CommandError> {
+    if tokens.is_empty() {
+        return Err(CommandError::MissingArgument(
+            format!("{}: missing operand", cmd)
+        ));
+    }
+    Ok(())
+}
+
+pub fn require_destination(tokens: &[String], cmd: &str) -> Result<(), CommandError> {
+    if tokens.len() == 1 {
+        return Err(CommandError::MissingArgument(
+            format!("{}: missing destination", cmd)
+        ));
+    }
+    Ok(())
 }

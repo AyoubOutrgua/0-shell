@@ -27,6 +27,17 @@ impl CpArgs {
     }
 }
 
+pub struct MvArgs {
+    pub sources: Vec<String>,
+    pub destination: String,
+}
+
+impl MvArgs {
+    pub fn new(sources: Vec<String>, destination: String) -> Self {
+        Self { sources, destination }
+    }
+}
+
 pub enum Command {
     Echo(Vec<String>),
     Cd(Vec<String>),
@@ -35,7 +46,7 @@ pub enum Command {
     Cat(Vec<String>),
     Cp(CpArgs),
     Rm(RmFlag),
-    Mv(String, String),
+    Mv(MvArgs),
     Mkdir(Vec<String>),
     Exit,
     Unknown(String),
