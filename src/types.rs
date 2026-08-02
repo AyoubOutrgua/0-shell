@@ -1,3 +1,5 @@
+use std::fmt;
+
 pub struct LsFlags {
     pub l: bool,
     pub a: bool,
@@ -66,4 +68,14 @@ pub enum CommandError {
     MultiArgs(String),
     MissingArgument(String),
     InvalidOption(String),
+}
+
+impl fmt::Display for CommandError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CommandError::MultiArgs(msg) => write!(f, "{}", msg),
+            CommandError::MissingArgument(msg) => write!(f, "{}", msg),
+            CommandError::InvalidOption(msg) => write!(f, "{}", msg),
+        }
+    }
 }

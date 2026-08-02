@@ -53,7 +53,7 @@ pub fn parse_input(str: &mut String) -> ParseState {
     // println!("======================================");
     match parse_command(tokens) {
         Ok(cmd) => execute(cmd),
-        Err(err) => println!("{:?}", err),
+        Err(err) => println!("{}", err),
     }
     ParseState::Complete
 }

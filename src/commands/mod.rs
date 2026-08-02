@@ -22,7 +22,6 @@ use crate::commands::clear::{execute_clear};
 
 pub fn execute(cmd: Command) {
     match cmd {
-        Command::Empty => return,
         Command::Pwd => execute_pwd(),
         Command::Echo(tokens) => execute_echo(tokens),
         Command::Exit => execute_exit(),
@@ -33,7 +32,7 @@ pub fn execute(cmd: Command) {
         Command::Cp(cp) => execute_cp(cp),
         Command::Mv(mv) => execute_mv(mv),
         Command::Clear => execute_clear(),
-        Command::Unknown(str) => println!("Command '{}' not found", str),
-        _ => todo!(),
+        Command::Unknown(cmd) => println!("command '{}' not found", cmd),
+        _ => return,
     }
 }
