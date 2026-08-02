@@ -1,0 +1,46 @@
+use crate::types::{MvArgs};
+use std::path::Path;
+
+pub fn execute_mv(mv: MvArgs) {
+    let destination = mv.destination;
+    let source = mv.sources;
+
+    let destination_path = Path::new(&destination);
+
+    if destination_path.exists() {
+        if destination_path.is_file() {
+            move_to_file(source, destination_path)
+        } else if destination_path.is_dir() {
+            for item in source {
+                let source_path = Path::new(&item);
+                if let Some(name) = source_path.file_name() {
+                    let new_path = destination_path.join(name);
+                    rename(&item, &new_path);
+                } else {
+                    println!("mv: invalid source '{}'", item);
+                }
+            }
+        } else {
+            println!("unsupported destination");
+        }
+    } else {
+        move_to_file(source, destination_path)
+    }
+}
+
+fn rename(source: &str, destination: &Path) {
+    match std::fs::rename(source, destination) {
+        Ok(_) => (),
+        Err(err) => println!("mv: '{}' {}", source, err),
+    }
+}
+
+fn move_to_file(source: Vec<String>, destination: &Path) {
+    if source.len() == 1 {
+        if let Some(source_file) = source.first() {
+            rename(source_file, destination);
+        }
+    } else {
+        println!("mv: too many arguments");
+    }
+}
