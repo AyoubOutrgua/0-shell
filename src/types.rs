@@ -51,6 +51,7 @@ pub enum Command {
     Exit,
     Unknown(String),
     Empty,
+    Clear,
 }
 
 #[derive(PartialEq)]

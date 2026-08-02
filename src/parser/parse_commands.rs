@@ -88,3 +88,7 @@ pub fn require_destination(tokens: &[String], cmd: &str) -> Result<(), CommandEr
     }
     Ok(())
 }
+
+pub fn parse_clear(tokens: Vec<String>) -> Result<(), CommandError> {
+    require_no_arguments(tokens, "clear")
+}
