@@ -1,6 +1,10 @@
 use crate::types::LsFlags;
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::fs::{self, Metadata};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::path::Path;
+use users::{get_group_by_gid, get_user_by_uid};
+use std::time::{SystemTime, Duration};
+use chrono::{DateTime, Local};
 
 pub fn execute(flags: &LsFlags) {
     let default_path = vec![String::from(".")];
@@ -112,14 +116,79 @@ pub fn execute(flags: &LsFlags) {
     }
 }
 
-pub fn format_permissions(mode: u32) -> String {
+pub fn format_permissions(mode: u32, file_path: &Path) -> String {
+    let file_type = match mode & 0o170000 {
+        0o040000 => 'd',
+        0o120000 => 'l',
+        0o020000 => 'c',
+        0o060000 => 'b',
+        0o010000 => 'p',
+        0o140000 => 's',
+        _ => '-',
+    }; 
+
     let masks = [
         (0o0400, 'r'), (0o0200, 'w'), (0o0100, 'x'), 
         (0o0040, 'r'), (0o0020, 'w'), (0o0010, 'x'), 
         (0o0004, 'r'), (0o0002, 'w'), (0o0001, 'x'), 
     ];
 
-    masks.iter()
+    let mut perms: Vec<char> = masks.iter()
         .map(|&(mask, c)| if mode & mask != 0 { c } else { '-' })
-        .collect()
+        .collect();
+
+    if mode & 0o4000 != 0 {
+        perms[2] = if perms[2] == 'x' { 's' } else { 'S' };
+    }
+    if mode & 0o2000 != 0 {
+        perms[5] = if perms[5] == 'x' { 's' } else { 'S' };
+    }
+    if mode & 0o1000 != 0 {
+        perms[8] = if perms[8] == 'x' { 't' } else { 'T' };
+    }
+    
+    let mut perms_str: String = perms.into_iter().collect();
+
+    let has_xattr = xattr::list(file_path)
+        .map(|mut i| i.next().is_some())
+        .unwrap_or(false);
+
+    if has_xattr {
+        perms_str.push('+');
+    } else {
+        perms_str.push(' ');
+    }
+    
+    format!("{}{}", file_type, perms_str)
+}
+
+pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
+    let uid = metadata.uid();
+    let user = get_user_by_uid(uid)
+        .map(|u| u.name().to_string_lossy().to_string())
+        .unwrap_or_else(|| uid.to_string());
+    
+    let gid = metadata.gid();
+    let group = get_group_by_gid(gid)
+        .map(|g| g.name().to_string_lossy().to_string())
+        .unwrap_or_else(|| gid.to_string());
+    
+    (user, group)
+}
+
+pub fn format_date(modified: SystemTime) -> String {
+    let now = SystemTime::now();
+    let datetime = DateTime<Local> = modified.into();
+    let six_months = Duration::from_sercs(180*24*60*60);
+
+    let is_old_or_future = match now.duration_since(modified) {
+        Ok(duration) => duration > six_months,
+        Err(_) => true,
+    };
+
+    if is_old_or_future {
+        datetime.format("%b %e  %Y").to_string()
+    }else {
+       datetime.format("%b %e %H:%M").to_string() 
+    }
 }
