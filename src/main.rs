@@ -11,11 +11,14 @@ use crate::types::ParseState;
 
 fn main() {
     print_welcome();
-    loop {
+    'main_loop: loop {
         display();
         let mut input = String::new();
-        io::stdin().read_line(&mut input)
+        let mut n = io::stdin().read_line(&mut input)
         .expect("Failed to read line");
+        if n == 0 {
+            break;
+        }
         let mut parse_state: ParseState = parse_input(&mut input);
         while parse_state == ParseState::IncomplateQuotes || parse_state == ParseState::IncomplateLineContinuation {
             print!("> ");
@@ -24,8 +27,11 @@ fn main() {
                 input = input.trim_end_matches('\n').to_string();
                 input = input.trim_end_matches('\\').to_string();
             }
-            io::stdin().read_line(&mut input)
+            n = io::stdin().read_line(&mut input)
             .expect("Failed to read line");
+            if n == 0 {
+                break 'main_loop;
+            }
             parse_state = parse_input(&mut input);
         }
     }
