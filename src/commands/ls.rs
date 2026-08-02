@@ -178,7 +178,7 @@ pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
 
 pub fn format_date(modified: SystemTime) -> String {
     let now = SystemTime::now();
-    let datetime = DateTime<Local> = modified.into();
+    let datetime : DateTime<Local> = modified.into();
     let six_months = Duration::from_sercs(180*24*60*60);
 
     let is_old_or_future = match now.duration_since(modified) {
