@@ -1,5 +1,6 @@
 use crate::types::{CpArgs};
 use std::path::Path;
+use crate::helpers::{format_error};
 
 pub fn execute_cp(cp: CpArgs) {
     let destination = cp.destination;
@@ -31,7 +32,7 @@ pub fn execute_cp(cp: CpArgs) {
 fn copy(source: &str, destination: &Path) {
     match std::fs::copy(source, destination) {
         Ok(_) => (),
-        Err(err) => println!("cp: '{}' {}", source, err),
+        Err(err) => println!("cp: '{}' {}", source, format_error(&err)),
     }
 }
 

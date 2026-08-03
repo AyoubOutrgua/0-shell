@@ -1,4 +1,5 @@
 use crate::types::{RmFlag};
+use crate::helpers::{format_error};
 
 pub fn execute_rm(rm: RmFlag) {
     for path in rm.path {
@@ -14,11 +15,11 @@ pub fn execute_rm(rm: RmFlag) {
                         }
                         match std::fs::remove_dir_all(&path) {
                             Ok(_) => (),
-                            Err(err) => println!("rm: '{}' {}", path, err),
+                            Err(err) => println!("rm: '{}' {}", path, format_error(&err)),
                         }
                     }
                 },
-                Err(err) => println!("rm: '{}': {}", path, err),
+                Err(err) => println!("rm: '{}': {}", path, format_error(&err)),
             }
 
         } else {
@@ -30,6 +31,6 @@ pub fn execute_rm(rm: RmFlag) {
 fn remove_file(path: String) {
     match std::fs::remove_file(&path) {
         Ok(_) => (),
-        Err(err) => println!("rm: '{}' {}", path, err),
+        Err(err) => println!("rm: '{}' {}", path, format_error(&err)),
     }
 }

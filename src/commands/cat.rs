@@ -1,6 +1,7 @@
-use std::io;
+// use std::io;
 use crate::input::read_input;
 use crate::types::{ReadResult};
+use crate::helpers::{format_error};
 
 pub fn execute_cat(tokens: Vec<String>) {
     if tokens.is_empty() {
@@ -20,7 +21,7 @@ pub fn execute_cat(tokens: Vec<String>) {
         for token in tokens {
             match std::fs::read_to_string(&token) {
                 Ok(content) => print!("{}", content),
-                Err(err) => println!("cat: '{}' {}",token, err),
+                Err(err) => println!("cat: '{}' {}",token, format_error(&err)),
             }
         }
     }

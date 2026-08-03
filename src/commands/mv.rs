@@ -1,5 +1,6 @@
 use crate::types::{MvArgs};
 use std::path::Path;
+use crate::helpers::{format_error};
 
 pub fn execute_mv(mv: MvArgs) {
     let destination = mv.destination;
@@ -31,7 +32,7 @@ pub fn execute_mv(mv: MvArgs) {
 fn rename(source: &str, destination: &Path) {
     match std::fs::rename(source, destination) {
         Ok(_) => (),
-        Err(err) => println!("mv: '{}' {}", source, err),
+        Err(err) => println!("mv: '{}' {}", source, format_error(&err)),
     }
 }
 
