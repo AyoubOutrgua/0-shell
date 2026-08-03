@@ -1,7 +1,7 @@
 pub mod parse_commands;
-use crate::types::{ParseState, Command, CommandError, RmFlag, CpArgs, MvArgs};
+use crate::types::{ParseState, Command, CommandError, RmFlag, CpArgs, MvArgs, LsFlags};
 use crate::commands::{execute};
-use crate::parser::parse_commands::{parse_pwd, parse_exit, parse_mkdir, parse_cd, parse_rm, parse_cp, parse_mv, parse_clear};
+use crate::parser::parse_commands::{parse_pwd, parse_exit, parse_mkdir, parse_cd, parse_rm, parse_cp, parse_mv, parse_clear, parse_ls};
 
 pub fn parse_input(str: &mut String) -> ParseState {
     if str.trim().is_empty() {
@@ -71,9 +71,10 @@ pub fn parse_command(mut tokens: Vec<String>) -> Result<Command, CommandError> {
             parse_cd(&tokens)?;
             Ok(Command::Cd(tokens))
         },
-        // "ls" => {
-    
-        // },
+        "ls" => {
+            let ls: LsFlags = parse_ls(tokens)?;
+            Ok(Command::Ls(ls))
+        },
         "pwd" => {
             parse_pwd(tokens)?;
             Ok(Command::Pwd)

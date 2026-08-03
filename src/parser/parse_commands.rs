@@ -1,4 +1,4 @@
-use crate::types::{CommandError, RmFlag, CpArgs, MvArgs};
+use crate::types::{CommandError, RmFlag, CpArgs, MvArgs, LsFlags};
 
 pub fn parse_pwd(tokens: Vec<String>) -> Result<(), CommandError> {
     require_no_arguments(tokens, "pwd")
@@ -91,4 +91,43 @@ pub fn require_destination(tokens: &[String], cmd: &str) -> Result<(), CommandEr
 
 pub fn parse_clear(tokens: Vec<String>) -> Result<(), CommandError> {
     require_no_arguments(tokens, "clear")
+}
+
+pub fn parse_ls(tokens: Vec<String>) -> Result<LsFlags, CommandError> {
+    let mut ls = LsFlags::new(false, false, false, Vec::new());
+    if tokens.is_empty() {
+        return Ok(ls);
+    }
+
+    if tokens.len() == 1 && tokens.first().unwrap() == "-" {
+        return Err(CommandError::InvalidOption(
+            format!("ls: invalid option '-'")
+        ));
+    }
+
+    for token in tokens {
+        if token.starts_with('-') {
+            for (i, c) in token.chars().enumerate() {
+                if i == 0 {
+                    continue;
+                }
+
+                match c {
+                    'l' => ls.l = true,
+                    'a' => ls.a = true,
+                    'F' => ls.f = true,
+                    _ => {
+                        return Err(CommandError::InvalidOption(
+                            format!("ls: invalid option '-{}'", c)
+                        ));
+                    }
+                }
+                
+            }
+        } else {
+            ls.path.push(token);
+        }
+    }
+
+    Ok(ls)
 }

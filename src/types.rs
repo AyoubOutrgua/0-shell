@@ -7,6 +7,12 @@ pub struct LsFlags {
     pub path: Vec<String>,
 }
 
+impl LsFlags {
+    pub fn new(l: bool, a: bool, f: bool, path: Vec<String>) -> Self {
+        Self { l, a, f, path }
+    }
+}
+
 pub struct RmFlag {
     pub r: bool,
     pub path: Vec<String>,
