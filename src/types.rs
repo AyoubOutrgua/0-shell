@@ -79,3 +79,9 @@ impl fmt::Display for CommandError {
         }
     }
 }
+
+pub enum ReadResult {
+    Input(String),
+    CtrlC,
+    CtrlD,
+}
