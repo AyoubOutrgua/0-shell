@@ -176,8 +176,6 @@ pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
     (user, group)
 }
 
-use chrono::{DateTime, Local};
-use std::time::{Duration, SystemTime};
 
 pub fn format_file_date(modified_time: SystemTime) -> String {
     let current_time = SystemTime::now();
@@ -193,5 +191,18 @@ pub fn format_file_date(modified_time: SystemTime) -> String {
         local_datetime.format("%b %e  %Y").to_string()
     } else {
         local_datetime.format("%b %e %H:%M").to_string()
+    }
+}
+
+pub fn format_size(metadata: &Metadata) -> String {
+    let mode = metadata.permissions().mode();
+    let file_type = mode & 0o170000;
+    if file_type == 0o20000 || file_type == 0o60000 {
+        let rdev = metadata.rdev();
+        let major = (rdev >> 8) & 255;
+        let minor = redev & 255;
+        format!("{}, {}", major, minor)
+    } else {
+        metadata.len().to_String();
     }
 }
