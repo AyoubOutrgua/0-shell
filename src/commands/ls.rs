@@ -1,10 +1,17 @@
 use crate::types::LsFlags;
-use std::fs::{self, Metadata};
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use std::path::Path;
-use users::{get_group_by_gid, get_user_by_uid};
-use std::time::{SystemTime, Duration};
 use chrono::{DateTime, Local};
+use std::fs::{self, Metadata};
+use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+use std::path::Path;
+use std::time::{Duration, SystemTime};
+use users::{get_group_by_gid, get_user_by_uid};
+
+struct FileEntry {
+    name_for_sort: String,
+    display_name: String,
+    long_format: Option<String>,
+    blocks: u64,
+}
 
 pub fn execute(flags: &LsFlags) {
     let default_path = vec![String::from(".")];
@@ -40,17 +47,56 @@ pub fn execute(flags: &LsFlags) {
         }
 
         if let Ok(entries) = fs::read_dir(target_path) {
-            let mut display_names = Vec::new();
+            let mut file_entries = Vec::new();
+            let mut total_blocks = 0;
 
             if flags.a {
-                let mut dot = String::from(".");
-                let mut dotdot = String::from("..");
-                if flags.f {
-                    dot.push('/');
-                    dotdot.push('/');
+                let paths_to_check = [(".", String::from(".")), ("..", String::from(".."))];
+                for (rel_path, name_str) in paths_to_check {
+                    let full_path = Path::new(target_path).join(rel_path);
+                    let mut display_name = name_str.clone();
+                    let mut long_format = None;
+                    let mut blocks = 0;
+
+                    if let Ok(metadata) = fs::symlink_metadata(&full_path) {
+                        if flags.f {
+                            if metadata.is_dir() {
+                                display_name.push('/');
+                            } else if metadata.file_type().is_symlink() {
+                                display_name.push('@');
+                            } else if metadata.permissions().mode() & 0o111 != 0 {
+                                display_name.push('*');
+                            }
+                        }
+
+                        if flags.l {
+                            let perms = format_permissions(metadata.permissions().mode(), &full_path);
+                            let links = get_links_count(&metadata);
+                            let (user, group) = get_user_and_group(&metadata);
+                            let size = format_size(&metadata);
+                            let date = format_file_date(metadata.modified().unwrap_or(SystemTime::now()));
+                            
+                            let mut sym_suffix = String::new();
+                            if metadata.file_type().is_symlink() {
+                                if let Some(target) = get_symlink_target(&full_path) {
+                                    sym_suffix = format!(" -> {}", target);
+                                }
+                            }
+                            
+                            blocks = get_blocks(&metadata);
+                            total_blocks += blocks;
+                            
+                            long_format = Some(format!("{} {} {} {} {} {} {}{}", perms, links, user, group, size, date, display_name, sym_suffix));
+                        }
+                    }
+
+                    file_entries.push(FileEntry {
+                        name_for_sort: name_str,
+                        display_name,
+                        long_format,
+                        blocks,
+                    });
                 }
-                display_names.push(dot);
-                display_names.push(dotdot);
             }
 
             for entry in entries {
@@ -58,29 +104,54 @@ pub fn execute(flags: &LsFlags) {
                     let name_str = file.file_name().to_string_lossy().to_string();
                     
                     if !name_str.starts_with('.') || flags.a {
-                        let mut display_name = name_str;
+                        let mut display_name = name_str.clone();
+                        let full_path = file.path();
+                        let mut long_format = None;
+                        let mut blocks = 0;
                         
-                        if flags.f {
-                            if let Ok(file_type) = file.file_type() {
-                                if file_type.is_dir() {
+                        if let Ok(metadata) = fs::symlink_metadata(&full_path) {
+                            if flags.f {
+                                if metadata.is_dir() {
                                     display_name.push('/');
-                                } else if file_type.is_symlink() {
+                                } else if metadata.file_type().is_symlink() {
                                     display_name.push('@');
-                                } else if file_type.is_file() {
-                                    if let Ok(metadata) = file.metadata() {
-                                        if metadata.permissions().mode() & 0o111 != 0 {
-                                            display_name.push('*');
-                                        }
-                                    }
+                                } else if metadata.permissions().mode() & 0o111 != 0 {
+                                    display_name.push('*');
                                 }
                             }
+
+                            if flags.l {
+                                let perms = format_permissions(metadata.permissions().mode(), &full_path);
+                                let links = get_links_count(&metadata);
+                                let (user, group) = get_user_and_group(&metadata);
+                                let size = format_size(&metadata);
+                                let date = format_file_date(metadata.modified().unwrap_or(SystemTime::now()));
+                                
+                                let mut sym_suffix = String::new();
+                                if metadata.file_type().is_symlink() {
+                                    if let Some(target) = get_symlink_target(&full_path) {
+                                        sym_suffix = format!(" -> {}", target);
+                                    }
+                                }
+                                
+                                blocks = get_blocks(&metadata);
+                                total_blocks += blocks;
+                                
+                                long_format = Some(format!("{} {} {} {} {} {} {}{}", perms, links, user, group, size, date, display_name, sym_suffix));
+                            }
                         }
-                        display_names.push(display_name);
+
+                        file_entries.push(FileEntry {
+                            name_for_sort: name_str,
+                            display_name,
+                            long_format,
+                            blocks,
+                        });
                     }
                 }
             }
 
-            display_names.sort_by(|a, b| {
+            file_entries.sort_by(|a, b| {
                 let normalize = |s: &String| {
                     if s == "." || s == "./" { return (0, String::new()); }
                     if s == ".." || s == "../" { return (1, String::new()); }
@@ -93,21 +164,32 @@ pub fn execute(flags: &LsFlags) {
                     (2, stripped.to_lowercase())
                 };
 
-                let norm_a = normalize(a);
-                let norm_b = normalize(b);
+                let norm_a = normalize(&a.name_for_sort);
+                let norm_b = normalize(&b.name_for_sort);
 
                 let cmp = norm_a.cmp(&norm_b);
                 if cmp == std::cmp::Ordering::Equal {
-                    a.cmp(b)
+                    a.name_for_sort.cmp(&b.name_for_sort)
                 } else {
                     cmp
                 }
             });
 
-            for name in display_names {
-                print!("{}  ", name);
+            if flags.l {
+                if !file_entries.is_empty() {
+                    println!("total {}", total_blocks);
+                }
+                for entry in file_entries {
+                    if let Some(long_str) = entry.long_format {
+                        println!("{}", long_str);
+                    }
+                }
+            } else {
+                for entry in file_entries {
+                    print!("{}  ", entry.display_name);
+                }
+                println!();
             }
-            println!();
         }
 
         if is_multiple && i < valid_targets.len() - 1 {
@@ -176,7 +258,6 @@ pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
     (user, group)
 }
 
-
 pub fn format_file_date(modified_time: SystemTime) -> String {
     let current_time = SystemTime::now();
     let local_datetime: DateTime<Local> = modified_time.into();
@@ -197,12 +278,28 @@ pub fn format_file_date(modified_time: SystemTime) -> String {
 pub fn format_size(metadata: &Metadata) -> String {
     let mode = metadata.permissions().mode();
     let file_type = mode & 0o170000;
-    if file_type == 0o20000 || file_type == 0o60000 {
+    if file_type == 0o020000 || file_type == 0o060000 {
         let rdev = metadata.rdev();
         let major = (rdev >> 8) & 255;
-        let minor = redev & 255;
+        let minor = rdev & 255;
         format!("{}, {}", major, minor)
     } else {
-        metadata.len().to_String();
+        metadata.len().to_string()
     }
+}
+
+pub fn get_links_count(metadata: &Metadata) -> String {
+    metadata.nlink().to_string()
+}
+
+pub fn get_symlink_target(file_path: &Path) -> Option<String> {
+    if let Ok(target) = fs::read_link(file_path) {
+        Some(target.to_string_lossy().to_string())
+    } else {
+        None
+    }
+}
+
+pub fn get_blocks(metadata: &Metadata) -> u64 {
+    metadata.blocks() / 2 
 }
