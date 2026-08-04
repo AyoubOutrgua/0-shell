@@ -1,9 +1,9 @@
 pub mod parse_commands;
-use crate::types::{ParseState, Command, CommandError, RmFlag, CpArgs, MvArgs, LsFlags};
+use crate::types::{ParseState, Command, CommandError, RmFlag, CpArgs, MvArgs, LsFlags, ShellState};
 use crate::commands::{execute};
 use crate::parser::parse_commands::{parse_pwd, parse_exit, parse_mkdir, parse_cd, parse_rm, parse_cp, parse_mv, parse_clear, parse_ls};
 
-pub fn parse_input(str: &mut String) -> ParseState {
+pub fn handle_input(str: &mut String, shell_state: &mut ShellState) -> ParseState {
     if str.trim().is_empty() {
         return ParseState::Complete;
     }
@@ -52,7 +52,7 @@ pub fn parse_input(str: &mut String) -> ParseState {
     // println!("{:?}",tokens);
     // println!("======================================");
     match parse_command(tokens) {
-        Ok(cmd) => execute(cmd),
+        Ok(cmd) => execute(cmd, shell_state),
         Err(err) => println!("{}", err),
     }
     ParseState::Complete

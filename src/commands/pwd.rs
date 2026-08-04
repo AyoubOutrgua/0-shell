@@ -1,7 +1,5 @@
-use std::env;
-pub fn execute_pwd() {
-    if let Ok(path) = env::current_dir() {
-        let path_string = path.display().to_string();
-        println!("{}",path_string);
-    }
+use crate::types::{ShellState};
+
+pub fn execute_pwd(shell_state: &ShellState) {
+    println!("{}",shell_state.current_path);
 }

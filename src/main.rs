@@ -8,16 +8,17 @@ mod helpers;
 use std::io;
 use std::io::Write;
 use crate::ui::{print_welcome, display};
-use crate::parser::{parse_input};
-use crate::types::ParseState;
+use crate::parser::{handle_input};
+use crate::types::{ParseState, ReadResult, ShellState};
 use crate::input::read_input;
-use crate::types::{ReadResult};
 
 fn main() {
     print_welcome();
-    'main_loop: loop {
-        display();
 
+    let mut shell_state = ShellState::new();
+    
+    'main_loop: loop {
+        display(&shell_state);
 
         let mut input = match read_input() {
             ReadResult::Input(input) => input,
@@ -25,7 +26,7 @@ fn main() {
             ReadResult::CtrlC => continue,
         };
 
-        let mut parse_state: ParseState = parse_input(&mut input);
+        let mut parse_state: ParseState = handle_input(&mut input, &mut shell_state);
         
         while parse_state == ParseState::IncomplateQuotes
                 || parse_state == ParseState::IncomplateLineContinuation {
@@ -44,7 +45,7 @@ fn main() {
 
             input.push_str(&extra);
 
-            parse_state = parse_input(&mut input);
+            parse_state = handle_input(&mut input, &mut shell_state);
         }
     }
 }

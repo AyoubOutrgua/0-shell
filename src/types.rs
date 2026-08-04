@@ -91,3 +91,18 @@ pub enum ReadResult {
     CtrlC,
     CtrlD,
 }
+
+pub struct ShellState {
+    pub current_path: String,
+}
+
+impl ShellState {
+    pub fn new() -> Self {
+        Self {
+            current_path: std::env::current_dir()
+                .unwrap()
+                .display()
+                .to_string(),
+        }
+    }
+}

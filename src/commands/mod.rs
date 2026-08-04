@@ -8,7 +8,7 @@ pub mod rm;
 pub mod cp;
 pub mod mv;
 pub mod clear;
-use crate::types::{Command};
+use crate::types::{Command, ShellState};
 use crate::commands::pwd::{execute_pwd};
 use crate::commands::echo::{execute_echo};
 use crate::commands::exit::{execute_exit};
@@ -20,13 +20,13 @@ use crate::commands::cp::{execute_cp};
 use crate::commands::mv::{execute_mv};
 use crate::commands::clear::{execute_clear};
 
-pub fn execute(cmd: Command) {
+pub fn execute(cmd: Command, shell_state: &mut ShellState) {
     match cmd {
-        Command::Pwd => execute_pwd(),
+        Command::Pwd => execute_pwd(shell_state),
         Command::Echo(tokens) => execute_echo(tokens),
         Command::Exit => execute_exit(),
         Command::Mkdir(tokens) => execute_mkdir(tokens),
-        Command::Cd(tokens) => execute_cd(tokens),
+        Command::Cd(tokens) => execute_cd(tokens, shell_state),
         Command::Cat(tokens) => execute_cat(tokens),
         Command::Rm(rm) => execute_rm(rm),
         Command::Cp(cp) => execute_cp(cp),
