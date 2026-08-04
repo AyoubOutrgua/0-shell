@@ -39,14 +39,6 @@ pub fn read_input() -> ReadResult {
                     disable_raw_mode().unwrap();
                     return ReadResult::Input(input_buffer);
                 },
-                KeyCode::Backspace => {
-                    if !input_buffer.is_empty() {
-                        input_buffer.pop();
-
-                        print!("\x08 \x08");
-                        io::stdout().flush().unwrap();
-                    }
-                }
                 _ => {}
             }
         }
