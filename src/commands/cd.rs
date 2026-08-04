@@ -7,7 +7,7 @@ pub fn execute_cd(tokens: Vec<String>, shell_state: &mut ShellState) {
     if tokens.is_empty() {
         match std::env::var("HOME") {
             Ok(home) => execute(&home, shell_state),
-            Err(err) => println!("cd: HOME not set"),
+            Err(_) => println!("cd: HOME not set"),
         }
         return;
     }
