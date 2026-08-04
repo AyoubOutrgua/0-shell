@@ -74,7 +74,9 @@ pub fn execute_ls(flags: &LsFlags) {
                             if metadata.is_dir() {
                                 display_name.push('/');
                             } else if metadata.file_type().is_symlink() {
-                                display_name.push('@');
+                                if !flags.l {
+                                    display_name.push('@');
+                                }
                             } else if metadata.permissions().mode() & 0o111 != 0 {
                                 display_name.push('*');
                             }
@@ -131,13 +133,15 @@ pub fn execute_ls(flags: &LsFlags) {
                         
                         if let Ok(metadata) = fs::symlink_metadata(&full_path) {
                             if flags.f {
-                                if metadata.is_dir() {
-                                    display_name.push('/');
-                                } else if metadata.file_type().is_symlink() {
-                                    display_name.push('@');
-                                } else if metadata.permissions().mode() & 0o111 != 0 {
-                                    display_name.push('*');
-                                }
+                                    if metadata.is_dir() {
+                                        display_name.push('/');
+                                    } else if metadata.file_type().is_symlink() {
+                                        if !flags.l {
+                                            display_name.push('@');
+                                        }
+                                    } else if metadata.permissions().mode() & 0o111 != 0 {
+                                        display_name.push('*');
+                                    }
                             }
 
                             if flags.l {
@@ -345,9 +349,10 @@ pub fn format_size(metadata: &Metadata) -> String {
     let file_type = mode & 0o170000;
     if file_type == 0o020000 || file_type == 0o060000 {
         let rdev = metadata.rdev();
-        let major = (rdev >> 8) & 255;
-        let minor = rdev & 255;
-        format!("{}, {}", major, minor)
+        let major = ((rdev >> 8) & 0xfff) | ((rdev >> 32) & 0xfffff000);
+        let minor = (rdev & 0xff) | ((rdev >> 12) & 0xffffff00);
+        
+        format!("{:>3}, {:>3}", major, minor)
     } else {
         metadata.len().to_string()
     }
