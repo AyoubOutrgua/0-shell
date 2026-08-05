@@ -27,16 +27,24 @@ pub fn execute_ls(flags: &LsFlags) {
     };
 
     let mut errors = Vec::new();
-    let mut valid_targets = Vec::new();
+    let mut files = Vec::new(); 
+    let mut dirs = Vec::new();  
 
     for target in targets {
-        match fs::metadata(target) {
-            Ok(_) => valid_targets.push(target),
+        match fs::symlink_metadata(target) {
+            Ok(metadata) => {
+                if metadata.is_dir() {
+                    dirs.push(target);
+                } else {
+                    files.push((target, metadata));
+                }
+            }
             Err(e) => errors.push((target, e)),
         }
     }
 
-    valid_targets.sort();
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    dirs.sort();
 
     for (target, e) in errors {
         let err_str = e.to_string();
@@ -45,8 +53,117 @@ pub fn execute_ls(flags: &LsFlags) {
     }
 
     let is_multiple = targets.len() > 1;
+    let mut printed_files = false;
 
-    for (i, target_path) in valid_targets.iter().enumerate() {
+    if !files.is_empty() {
+        let mut file_entries = Vec::new();
+
+        for (target_path, metadata) in files {
+            let name_str = target_path.to_string();
+            let mut display_name = name_str.clone();
+            let full_path = Path::new(target_path);
+            
+            let mut perms = String::new();
+            let mut links = String::new();
+            let mut user = String::new();
+            let mut group = String::new();
+            let mut size = String::new();
+            let mut date = String::new();
+            let mut sym_suffix = String::new();
+
+            if flags.f {
+                let file_type = metadata.file_type();
+                if file_type.is_symlink() {
+                    if !flags.l { display_name.push('@'); }
+                } else if file_type.is_fifo() {
+                    display_name.push('|');
+                } else if file_type.is_socket() {
+                    display_name.push('=');
+                } else if metadata.permissions().mode() & 0o111 != 0 {
+                    display_name.push('*');
+                }
+            }
+
+            if flags.l {
+                perms = format_permissions(metadata.permissions().mode(), &full_path);
+                links = get_links_count(&metadata);
+                let (u, g) = get_user_and_group(&metadata);
+                user = u;
+                group = g;
+                size = format_size(&metadata);
+                date = format_file_date(metadata.modified().unwrap_or(SystemTime::now()));
+                
+                if metadata.file_type().is_symlink() {
+                    if let Some(target) = get_symlink_target(&full_path) {
+                        sym_suffix = format!(" -> {}", target);
+                    }
+                }
+            }
+
+            file_entries.push(FileEntry {
+                name_for_sort: name_str,
+                display_name,
+                perms, links, user, group, size, date, sym_suffix,
+            });
+        }
+
+        file_entries.sort_by(|a, b| {
+            let clean_key = |s: &str| -> String {
+                s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
+            };
+            let cmp = clean_key(&a.name_for_sort).cmp(&clean_key(&b.name_for_sort));
+            if cmp == std::cmp::Ordering::Equal {
+                a.name_for_sort.cmp(&b.name_for_sort)
+            } else { cmp }
+        });
+
+        if flags.l {
+            let mut max_links = 0; 
+            let mut max_user = 0;
+            let mut max_group = 0;
+            let mut max_size = 0;
+            for entry in &file_entries {
+                if entry.links.len() > max_links { max_links = entry.links.len(); }
+                if entry.user.len() > max_user { max_user = entry.user.len(); }
+                if entry.group.len() > max_group { max_group = entry.group.len(); }
+                if entry.size.len() > max_size { max_size = entry.size.len(); }
+            }
+            for entry in file_entries {
+                println!("{} {:>w_links$} {:<w_user$} {:<w_group$} {:>w_size$} {} {}{}",
+                    entry.perms, entry.links, entry.user, entry.group, entry.size, entry.date, entry.display_name, entry.sym_suffix,
+                    w_links = max_links, w_user = max_user, w_group = max_group, w_size = max_size
+                );
+            }
+        } else {
+            let mut max_name_len = 0;
+            for entry in &file_entries {
+                 if entry.display_name.len() > max_name_len {
+                     max_name_len = entry.display_name.len(); 
+                    } 
+                }
+            let term_width = 80;
+            let col_width = max_name_len + 2; 
+            let cols = if term_width / col_width > 0 { 
+                term_width / col_width 
+            } else { 1 };
+            for (index, entry) in file_entries.iter().enumerate() {
+                print!("{:<width$}", entry.display_name, width = col_width);
+                if (index + 1) % cols == 0 {
+                     println!(); 
+                    }
+            }
+            if file_entries.len() % cols != 0 {
+                 println!(); 
+                }
+        }
+        printed_files = true;
+    }
+
+    for (i, target_path) in dirs.iter().enumerate() {
+        if printed_files || (is_multiple && i > 0) {
+            println!();
+        }
+        
         if is_multiple {
             println!("{}:", target_path);
         }
@@ -110,13 +227,7 @@ pub fn execute_ls(flags: &LsFlags) {
                     file_entries.push(FileEntry {
                         name_for_sort: name_str,
                         display_name,
-                        perms,
-                        links,
-                        user,
-                        group,
-                        size,
-                        date,
-                        sym_suffix,
+                        perms, links, user, group, size, date, sym_suffix,
                     });
                 }
             }
@@ -144,9 +255,7 @@ pub fn execute_ls(flags: &LsFlags) {
                                 if metadata.is_dir() {
                                     display_name.push('/');
                                 } else if file_type.is_symlink() {
-                                    if !flags.l {
-                                        display_name.push('@');
-                                    }
+                                    if !flags.l { display_name.push('@'); }
                                 } else if file_type.is_fifo() {
                                     display_name.push('|');
                                 } else if file_type.is_socket() {
@@ -178,13 +287,7 @@ pub fn execute_ls(flags: &LsFlags) {
                         file_entries.push(FileEntry {
                             name_for_sort: name_str,
                             display_name,
-                            perms,
-                            links,
-                            user,
-                            group,
-                            size,
-                            date,
-                            sym_suffix,
+                            perms, links, user, group, size, date, sym_suffix,
                         });
                     }
                 }
@@ -196,13 +299,23 @@ pub fn execute_ls(flags: &LsFlags) {
                     else if s == ".." { 1 }
                     else { 2 }
                 };
-
                 let rank_a = rank(&a.name_for_sort);
                 let rank_b = rank(&b.name_for_sort);
-                if rank_a == rank_b {
+
+                if rank_a != rank_b {
+                    return rank_a.cmp(&rank_b);
+                }
+                let clean_key = |s: &str| -> String {
+                    s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
+                };
+                let key_a = clean_key(&a.name_for_sort);
+                let key_b = clean_key(&b.name_for_sort);
+                let cmp = key_a.cmp(&key_b);
+
+                if cmp == std::cmp::Ordering::Equal {
                     a.name_for_sort.cmp(&b.name_for_sort)
                 } else {
-                    rank_a.cmp(&rank_b)
+                    cmp
                 }
             });
 
@@ -215,58 +328,31 @@ pub fn execute_ls(flags: &LsFlags) {
                 let mut max_user = 0;
                 let mut max_group = 0;
                 let mut max_size = 0;
-
                 for entry in &file_entries {
                     if entry.links.len() > max_links { max_links = entry.links.len(); }
                     if entry.user.len() > max_user { max_user = entry.user.len(); }
                     if entry.group.len() > max_group { max_group = entry.group.len(); }
                     if entry.size.len() > max_size { max_size = entry.size.len(); }
                 }
-
                 for entry in file_entries {
-                    println!(
-                        "{} {:>w_links$} {:<w_user$} {:<w_group$} {:>w_size$} {} {}{}",
-                        entry.perms, 
-                        entry.links, 
-                        entry.user, 
-                        entry.group, 
-                        entry.size, 
-                        entry.date, 
-                        entry.display_name, 
-                        entry.sym_suffix,
-                        w_links = max_links,
-                        w_user = max_user,
-                        w_group = max_group,
-                        w_size = max_size
+                    println!("{} {:>w_links$} {:<w_user$} {:<w_group$} {:>w_size$} {} {}{}",
+                        entry.perms, entry.links, entry.user, entry.group, entry.size, entry.date, entry.display_name, entry.sym_suffix,
+                        w_links = max_links, w_user = max_user, w_group = max_group, w_size = max_size
                     );
                 }
             } else {
                 let mut max_name_len = 0;
                 for entry in &file_entries {
-                    if entry.display_name.len() > max_name_len {
-                        max_name_len = entry.display_name.len();
-                    }
+                    if entry.display_name.len() > max_name_len { max_name_len = entry.display_name.len(); }
                 }
-
-                let term_width = 80; 
-                let col_width = max_name_len + 2; 
+                let term_width = 80; let col_width = max_name_len + 2; 
                 let cols = if term_width / col_width > 0 { term_width / col_width } else { 1 };
-
                 for (index, entry) in file_entries.iter().enumerate() {
                     print!("{:<width$}", entry.display_name, width = col_width);
-                    if (index + 1) % cols == 0 {
-                        println!();
-                    }
+                    if (index + 1) % cols == 0 { println!(); }
                 }
-                
-                if file_entries.len() % cols != 0 {
-                    println!();
-                }
+                if file_entries.len() % cols != 0 { println!(); }
             }
-        }
-
-        if is_multiple && i < valid_targets.len() - 1 {
-            println!();
         }
     }
 }
@@ -291,7 +377,6 @@ pub fn format_permissions(mode: u32, file_path: &Path) -> String {
     let mut perms: Vec<char> = masks.iter()
         .map(|&(mask, c)| if mode & mask != 0 { c } else { '-' })
         .collect();
-
     if mode & 0o4000 != 0 {
         perms[2] = if perms[2] == 'x' { 's' } else { 'S' };
     }
@@ -334,7 +419,8 @@ pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
 pub fn format_file_date(modified_time: SystemTime) -> String {
     let current_time = SystemTime::now();
     let local_datetime: DateTime<Local> = modified_time.into();
-    // let local_datetime = local_datetime + Duration::hours(1);
+    // we add this line for just have differnt time with gmt and gmt+1
+    let local_datetime = local_datetime + Duration::from_hours(1);
     let six_months_duration = Duration::from_secs(180 * 24 * 60 * 60);
 
     let is_older_than_six_months_or_future = match current_time.duration_since(modified_time) {
