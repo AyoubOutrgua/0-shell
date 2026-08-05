@@ -30,6 +30,16 @@ pub fn execute_cp(cp: CpArgs) {
 }
 
 fn copy(source: &str, destination: &Path) {
+    let src = std::fs::canonicalize(source);
+    let dst = std::fs::canonicalize(destination);
+
+    if let (Ok(src), Ok(dst)) = (src, dst) {
+        if src == dst {
+            println!("cp: '{}' and '{}' are the same", source, destination.display());
+            return;
+        }
+    }
+
     match std::fs::copy(source, destination) {
         Ok(_) => (),
         Err(err) => println!("cp: '{}' {}", source, format_error(&err)),

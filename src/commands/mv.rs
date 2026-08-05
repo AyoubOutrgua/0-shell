@@ -30,6 +30,16 @@ pub fn execute_mv(mv: MvArgs) {
 }
 
 fn rename(source: &str, destination: &Path) {
+    let src = std::fs::canonicalize(source);
+    let dst = std::fs::canonicalize(destination);
+
+    if let (Ok(src), Ok(dst)) = (src, dst) {
+        if src == dst {
+            println!("mv: '{}' and '{}' are the same", source, destination.display());
+            return;
+        }
+    }
+
     match std::fs::rename(source, destination) {
         Ok(_) => (),
         Err(err) => println!("mv: '{}' {}", source, format_error(&err)),
