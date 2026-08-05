@@ -1,7 +1,7 @@
 use crate::types::LsFlags;
 use chrono::{DateTime, Local};
 use std::fs::{self, Metadata};
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, PermissionsExt, FileTypeExt};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 use users::{get_group_by_gid, get_user_by_uid};
@@ -71,15 +71,21 @@ pub fn execute_ls(flags: &LsFlags) {
 
                     if let Ok(metadata) = fs::symlink_metadata(&full_path) {
                         if flags.f {
-                            if metadata.is_dir() {
-                                display_name.push('/');
-                            } else if metadata.file_type().is_symlink() {
-                                if !flags.l {
-                                    display_name.push('@');
+                                let file_type = metadata.file_type();
+                                
+                                if metadata.is_dir() {
+                                    display_name.push('/');
+                                } else if file_type.is_symlink() {
+                                    if !flags.l {
+                                        display_name.push('@');
+                                    }
+                                } else if file_type.is_fifo() {
+                                    display_name.push('|');
+                                } else if file_type.is_socket() {
+                                    display_name.push('=');
+                                } else if metadata.permissions().mode() & 0o111 != 0 {
+                                    display_name.push('*');
                                 }
-                            } else if metadata.permissions().mode() & 0o111 != 0 {
-                                display_name.push('*');
-                            }
                         }
 
                         if flags.l {
@@ -133,15 +139,21 @@ pub fn execute_ls(flags: &LsFlags) {
                         
                         if let Ok(metadata) = fs::symlink_metadata(&full_path) {
                             if flags.f {
-                                    if metadata.is_dir() {
-                                        display_name.push('/');
-                                    } else if metadata.file_type().is_symlink() {
-                                        if !flags.l {
-                                            display_name.push('@');
-                                        }
-                                    } else if metadata.permissions().mode() & 0o111 != 0 {
-                                        display_name.push('*');
+                                let file_type = metadata.file_type();
+                                
+                                if metadata.is_dir() {
+                                    display_name.push('/');
+                                } else if file_type.is_symlink() {
+                                    if !flags.l {
+                                        display_name.push('@');
                                     }
+                                } else if file_type.is_fifo() {
+                                    display_name.push('|');
+                                } else if file_type.is_socket() {
+                                    display_name.push('=');
+                                } else if metadata.permissions().mode() & 0o111 != 0 {
+                                    display_name.push('*');
+                                }
                             }
 
                             if flags.l {
@@ -179,26 +191,18 @@ pub fn execute_ls(flags: &LsFlags) {
             }
 
             file_entries.sort_by(|a, b| {
-                let normalize = |s: &String| {
-                    if s == "." || s == "./" { return (0, String::new()); }
-                    if s == ".." || s == "../" { return (1, String::new()); }
-                    
-                    let stripped = if s.starts_with('.') && s.len() > 1 {
-                        &s[1..]
-                    } else {
-                        s
-                    };
-                    (2, stripped.to_lowercase())
+                let rank = |s: &str| {
+                    if s == "." { 0 }
+                    else if s == ".." { 1 }
+                    else { 2 }
                 };
 
-                let norm_a = normalize(&a.name_for_sort);
-                let norm_b = normalize(&b.name_for_sort);
-
-                let cmp = norm_a.cmp(&norm_b);
-                if cmp == std::cmp::Ordering::Equal {
+                let rank_a = rank(&a.name_for_sort);
+                let rank_b = rank(&b.name_for_sort);
+                if rank_a == rank_b {
                     a.name_for_sort.cmp(&b.name_for_sort)
                 } else {
-                    cmp
+                    rank_a.cmp(&rank_b)
                 }
             });
 
@@ -330,6 +334,7 @@ pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
 pub fn format_file_date(modified_time: SystemTime) -> String {
     let current_time = SystemTime::now();
     let local_datetime: DateTime<Local> = modified_time.into();
+    // let local_datetime = local_datetime + Duration::hours(1);
     let six_months_duration = Duration::from_secs(180 * 24 * 60 * 60);
 
     let is_older_than_six_months_or_future = match current_time.duration_since(modified_time) {
