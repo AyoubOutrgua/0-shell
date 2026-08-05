@@ -1,7 +1,10 @@
 // use std::io;
 use crate::input::read_input;
 use crate::types::{ReadResult};
-use crate::helpers::{format_error};
+// use crate::helpers::{format_error};
+use crate::io;
+use std::fs::File;
+use std::path::Path;
 
 pub fn execute_cat(tokens: Vec<String>) {
     if tokens.is_empty() {
@@ -19,9 +22,16 @@ pub fn execute_cat(tokens: Vec<String>) {
         }
     } else {
         for token in tokens {
-            match std::fs::read_to_string(&token) {
-                Ok(content) => print!("{}", content),
-                Err(err) => println!("cat: '{}' {}",token, format_error(&err)),
+            let source_path = Path::new(&token);
+            let file_open = File::open(source_path);
+            match file_open {
+                Ok(mut f) => {
+                    match io::copy(&mut f, &mut io::stdout()) {
+                        Ok(_) => (),
+                        Err(e) => eprintln!("Error writing to stdout: {}", e),
+                    }
+                }
+                Err(e) => eprintln!("{}", e),
             }
         }
     }
