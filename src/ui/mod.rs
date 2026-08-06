@@ -18,6 +18,10 @@ pub fn print_welcome() {
 }
 
 pub fn display(shell_state: &ShellState) {
-    print!("{GREEN}{}$ {RESET}", shell_state.current_path);
+    if shell_state.current_path.is_empty() {
+        print!("{GREEN}$ {RESET}");
+    } else {
+        print!("{GREEN}{}$ {RESET}", shell_state.current_path);
+    }
     io::stdout().flush().unwrap();
 }

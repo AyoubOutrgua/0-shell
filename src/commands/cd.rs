@@ -11,7 +11,12 @@ pub fn execute_cd(tokens: Vec<String>, shell_state: &mut ShellState) {
     }
     
     if let Some(path) = tokens.first() {
-        if path == "~" {
+        if path == "-" {
+            let old_path = shell_state.old_path.clone();
+            execute(&old_path, shell_state);
+            return;
+        }
+        if path == "~" || path == "--" {
             if let Ok(home) = get_home() {
                 execute(&home, shell_state);
             }
@@ -45,6 +50,7 @@ fn execute(path: &str, shell_state: &mut ShellState) {
             
             match env::current_dir() {
                 Ok(path) => {
+                    shell_state.old_path = shell_state.current_path.clone();
                     shell_state.current_path = path.display().to_string();
                 },
                 Err(err) => println!("{}", format_error(&err)),
