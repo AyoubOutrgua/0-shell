@@ -39,6 +39,10 @@ fn main() {
                 ReadResult::CtrlC => continue 'main_loop,
             };
 
+            if parse_state == ParseState::IncomplateLineContinuation {
+                input.pop();
+            }
+
             if parse_state == ParseState::IncomplateQuotes {
                 input.push('\n');
             }
