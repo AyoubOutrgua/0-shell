@@ -42,7 +42,7 @@ fn copy(source: &str, destination: &Path) {
 
     match std::fs::copy(source, destination) {
         Ok(_) => (),
-        Err(err) => println!("cp: '{}' {}", source, format_error(&err)),
+        Err(err) => println!("cp: '{}' {}", destination.display(), format_error(&err)),
     }
 }
 
@@ -51,6 +51,8 @@ fn copy_to_file(source: Vec<String>, destination: &Path) {
         if let Some(source_file) = source.first() {
             copy(source_file, destination);
         }
+    } else if !destination.is_dir() {
+        println!("cp: destination '{}' is not a directory", destination.display());
     } else {
         println!("cp: too many arguments");
     }

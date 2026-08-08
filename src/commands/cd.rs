@@ -14,6 +14,7 @@ pub fn execute_cd(tokens: Vec<String>, shell_state: &mut ShellState) {
         if path == "-" {
             let old_path = shell_state.old_path.clone();
             execute(&old_path, shell_state);
+            println!("{}",old_path);
             return;
         }
         if path == "~" || path == "--" {

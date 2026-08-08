@@ -42,7 +42,7 @@ fn rename(source: &str, destination: &Path) {
 
     match std::fs::rename(source, destination) {
         Ok(_) => (),
-        Err(err) => println!("mv: '{}' {}", source, format_error(&err)),
+        Err(err) => println!("mv: '{}' {}", destination.display(), format_error(&err)),
     }
 }
 
@@ -51,6 +51,8 @@ fn move_to_file(source: Vec<String>, destination: &Path) {
         if let Some(source_file) = source.first() {
             rename(source_file, destination);
         }
+    } else if !destination.is_dir() {
+        println!("cp: destination '{}' is not a directory", destination.display());
     } else {
         println!("mv: too many arguments");
     }
