@@ -42,11 +42,11 @@ pub fn handle_input(str: &mut String, shell_state: &mut ShellState) -> ParseStat
     if !current_word.is_empty() {
         tokens.push(current_word.clone());
     }
-    if in_single_quotes || in_duble_quotes {
-        return ParseState::IncomplateQuotes;
-    }
     if escaped {
         return ParseState::IncomplateLineContinuation;
+    }
+    if in_single_quotes || in_duble_quotes {
+        return ParseState::IncomplateQuotes;
     }
     // println!("======================================");
     // println!("{:?}",tokens);
