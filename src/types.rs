@@ -94,15 +94,19 @@ pub enum ReadResult {
 
 pub struct ShellState {
     pub current_path: String,
+    pub old_path: String,
 }
 
 impl ShellState {
     pub fn new() -> Self {
+        let current = std::env::current_dir()
+            .unwrap_or_default()
+            .display()
+            .to_string();
+
         Self {
-            current_path: std::env::current_dir()
-                .unwrap()
-                .display()
-                .to_string(),
+            current_path: current.clone(),
+            old_path: current,
         }
     }
 }

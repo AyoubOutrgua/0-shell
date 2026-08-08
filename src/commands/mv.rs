@@ -30,9 +30,19 @@ pub fn execute_mv(mv: MvArgs) {
 }
 
 fn rename(source: &str, destination: &Path) {
+    let src = std::fs::canonicalize(source);
+    let dst = std::fs::canonicalize(destination);
+
+    if let (Ok(src), Ok(dst)) = (src, dst) {
+        if src == dst {
+            println!("mv: '{}' and '{}' are the same", source, destination.display());
+            return;
+        }
+    }
+
     match std::fs::rename(source, destination) {
         Ok(_) => (),
-        Err(err) => println!("mv: '{}' {}", source, format_error(&err)),
+        Err(err) => println!("mv: '{}' {}", destination.display(), format_error(&err)),
     }
 }
 
@@ -41,6 +51,8 @@ fn move_to_file(source: Vec<String>, destination: &Path) {
         if let Some(source_file) = source.first() {
             rename(source_file, destination);
         }
+    } else if !destination.is_dir() {
+        println!("cp: destination '{}' is not a directory", destination.display());
     } else {
         println!("mv: too many arguments");
     }

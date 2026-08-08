@@ -1,6 +1,7 @@
 // use std::io;
 use crate::input::read_input;
 use crate::types::{ReadResult};
+use crate::helpers::{format_error};
 // use crate::helpers::{format_error};
 use crate::io;
 use std::fs::File;
@@ -28,10 +29,10 @@ pub fn execute_cat(tokens: Vec<String>) {
                 Ok(mut f) => {
                     match io::copy(&mut f, &mut io::stdout()) {
                         Ok(_) => (),
-                        Err(e) => eprintln!("Error writing to stdout: {}", e),
+                        Err(err) => eprintln!("cat: '{}' {}", &token, format_error(&err)),
                     }
                 }
-                Err(e) => eprintln!("{}", e),
+                Err(err) => eprintln!("cat: '{}' {}", &token, format_error(&err)),
             }
         }
     }
