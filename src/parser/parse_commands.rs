@@ -1,8 +1,8 @@
 use crate::types::{CommandError, RmFlag, CpArgs, MvArgs, LsFlags};
 
-pub fn parse_pwd(tokens: Vec<String>) -> Result<(), CommandError> {
-    require_no_arguments(tokens, "pwd")
-}
+// pub fn parse_pwd(tokens: Vec<String>) -> Result<(), CommandError> {
+//     require_no_arguments(tokens, "pwd")
+// }
 
 pub fn parse_exit(tokens: Vec<String>) -> Result<(), CommandError> {
     require_no_arguments(tokens, "exit")
