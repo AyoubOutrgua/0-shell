@@ -32,11 +32,20 @@ pub fn execute_ls(flags: &LsFlags) {
 
     for target in targets {
         match fs::symlink_metadata(target) {
-            Ok(metadata) => {
-                if metadata.is_dir() {
+            Ok(syml_meta) => {
+                let mut is_directory = syml_meta.is_dir();
+
+                if syml_meta.file_type().is_symlink() && !flags.l && !flags.f {
+                    if let Ok(target_meta) = fs::metadata(target) {
+                        if target_meta.is_dir() {
+                            is_directory = true;
+                        }
+                    }
+                }
+                if is_directory {
                     dirs.push(target);
                 } else {
-                    files.push((target, metadata));
+                    files.push((target, syml_meta));
                 }
             }
             Err(e) => errors.push((target, e)),
@@ -163,31 +172,7 @@ fn build_file_entry(full_path: &Path, name_str: String, metadata: &Metadata, fla
 }
 
 fn sort_entries(entries: &mut Vec<FileEntry>) {
-    entries.sort_by(|a, b| {
-        let rank = |s: &str| {
-            if s == "." { 0 }
-            else if s == ".." { 1 }
-            else { 2 }
-        };
-        let rank_a = rank(&a.name_for_sort);
-        let rank_b = rank(&b.name_for_sort);
-
-        if rank_a != rank_b {
-            return rank_a.cmp(&rank_b);
-        }
-        let clean_key = |s: &str| -> String {
-            s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
-        };
-        let key_a = clean_key(&a.name_for_sort);
-        let key_b = clean_key(&b.name_for_sort);
-        let cmp = key_a.cmp(&key_b);
-
-        if cmp == std::cmp::Ordering::Equal {
-            a.name_for_sort.cmp(&b.name_for_sort)
-        } else {
-            cmp
-        }
-    });
+    entries.sort_by(|a, b| a.name_for_sort.cmp(&b.name_for_sort));
 }
 
 fn print_entries(entries: &[FileEntry], flags: &LsFlags, total_blocks: Option<u64>) {
