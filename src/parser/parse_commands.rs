@@ -4,8 +4,27 @@ use crate::types::{CommandError, RmFlag, CpArgs, MvArgs, LsFlags};
 //     require_no_arguments(tokens, "pwd")
 // }
 
-pub fn parse_exit(tokens: Vec<String>) -> Result<(), CommandError> {
-    require_no_arguments(tokens, "exit")
+pub fn parse_exit(mut tokens: Vec<String>) -> Result<i32, CommandError> {
+    if tokens.is_empty() {
+        return Ok(0);
+    }
+    let first_args = tokens.remove(0);
+    match first_args.parse::<i64>() {
+        Ok(status) => {
+            if tokens.is_empty() {
+                println!("exit");
+                return Ok((status % 256) as i32);
+            } else {
+                println!("exit");
+                return Err(CommandError::MultiArgs("exit: too many arguments".to_string()));
+            }
+        },
+        Err(_) => {
+            println!("exit");
+            println!("exit: '{}' numeric argument required", first_args);
+            return Ok(2);
+        }
+    }
 }
 
 pub fn parse_mkdir(tokens: &[String]) -> Result<(), CommandError> {

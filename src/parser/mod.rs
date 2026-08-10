@@ -99,8 +99,10 @@ pub fn parse_command(mut tokens: Vec<String>) -> Result<Command, CommandError> {
             Ok(Command::Mkdir(tokens))
         },
         "exit" => {
-            parse_exit(tokens)?;
-            Ok(Command::Exit)
+            match parse_exit(tokens) {
+                Ok(status) => Ok(Command::Exit(status)),
+                Err(err) => Err(err),
+            }            
         },
         "clear" => {
             parse_clear(tokens)?;
