@@ -22,7 +22,11 @@ fn main() {
 
         let mut input = match read_input() {
             ReadResult::Input(input) => input,
-            ReadResult::CtrlD => break,
+            ReadResult::CtrlD => {
+                println!();
+                println!("exit");
+                break
+            },
             ReadResult::CtrlC => continue,
         };
 
@@ -35,7 +39,11 @@ fn main() {
 
             let extra = match read_input() {
                 ReadResult::Input(input) => input,
-                ReadResult::CtrlD => break 'main_loop,
+                ReadResult::CtrlD => {
+                    println!();
+                    println!("exit");
+                    break 'main_loop;
+                },
                 ReadResult::CtrlC => continue 'main_loop,
             };
 

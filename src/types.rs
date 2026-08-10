@@ -56,7 +56,7 @@ pub enum Command {
     Rm(RmFlag),
     Mv(MvArgs),
     Mkdir(Vec<String>),
-    Exit,
+    Exit(i32),
     Unknown(String),
     Empty,
     Clear,

@@ -26,7 +26,7 @@ pub fn execute(cmd: Command, shell_state: &mut ShellState) {
     match cmd {
         Command::Pwd => execute_pwd(shell_state),
         Command::Echo(tokens) => execute_echo(tokens),
-        Command::Exit => execute_exit(),
+        Command::Exit(status) => execute_exit(status),
         Command::Mkdir(tokens) => execute_mkdir(tokens),
         Command::Cd(tokens) => execute_cd(tokens, shell_state),
         Command::Cat(tokens) => execute_cat(tokens),

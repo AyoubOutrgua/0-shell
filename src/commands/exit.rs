@@ -1,3 +1,3 @@
-pub fn execute_exit() {
-    std::process::exit(0);
+pub fn execute_exit(status: i32) {
+    std::process::exit(status);
 }
