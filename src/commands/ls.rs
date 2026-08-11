@@ -1,10 +1,13 @@
 use crate::types::LsFlags;
-use chrono::{DateTime, Local};
+use chrono::{DateTime,Utc};
+use chrono_tz::Africa::Casablanca;
 use std::fs::{self, Metadata};
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 use users::{get_group_by_gid, get_user_by_uid};
+
+
 
 struct FileEntry {
     name_for_sort: String,
@@ -19,24 +22,50 @@ struct FileEntry {
 }
 
 pub fn execute_ls(flags: &LsFlags) {
-    let default_path = vec![String::from(".")];
-    let targets = if flags.path.is_empty() {
+     let default_path = vec![String::from(".")];
+    // let targets = if flags.path.is_empty() {
+    //     &default_path
+    // } else {
+    //     &flags.path
+    // };
+
+    let mut expanded_paths = Vec::new();
+    for p in &flags.path {
+        if p == "~" {
+            if let Ok(home) = std::env::var("HOME") {
+                expanded_paths.push(home);
+            } else {
+                expanded_paths.push(p.clone());
+            }
+        } else {
+            expanded_paths.push(p.clone());
+        }
+    }
+    let targets = if expanded_paths.is_empty() {
         &default_path
     } else {
-        &flags.path
+        &expanded_paths
     };
-
     let mut errors = Vec::new();
     let mut files = Vec::new();
     let mut dirs = Vec::new();
 
     for target in targets {
         match fs::symlink_metadata(target) {
-            Ok(metadata) => {
-                if metadata.is_dir() {
+            Ok(syml_meta) => {
+                let mut is_directory = syml_meta.is_dir();
+
+                if syml_meta.file_type().is_symlink() && !flags.l && !flags.f {
+                    if let Ok(target_meta) = fs::metadata(target) {
+                        if target_meta.is_dir() {
+                            is_directory = true;
+                        }
+                    }
+                }
+                if is_directory {
                     dirs.push(target);
                 } else {
-                    files.push((target, metadata));
+                    files.push((target, syml_meta));
                 }
             }
             Err(e) => errors.push((target, e)),
@@ -111,7 +140,7 @@ pub fn execute_ls(flags: &LsFlags) {
 }
 
 fn build_file_entry(full_path: &Path, name_str: String, metadata: &Metadata, flags: &LsFlags) -> (FileEntry, u64) {
-    let mut display_name = name_str.clone();
+    let mut display_name = quote_if_needed(&name_str);
     let mut perms = String::new();
     let mut links = String::new();
     let mut user = String::new();
@@ -149,7 +178,23 @@ fn build_file_entry(full_path: &Path, name_str: String, metadata: &Metadata, fla
         
         if metadata.file_type().is_symlink() {
             if let Some(target) = get_symlink_target(full_path) {
-                sym_suffix = format!(" -> {}", target);
+                let mut target_display = quote_if_needed(&target);
+                
+                if flags.f {
+                    if let Ok(target_meta) = fs::metadata(full_path) {
+                        let t_type = target_meta.file_type();
+                        if target_meta.is_dir() {
+                            target_display.push('/');
+                        } else if t_type.is_fifo() {
+                            target_display.push('|');
+                        } else if t_type.is_socket() {
+                            target_display.push('=');
+                        } else if target_meta.permissions().mode() & 0o111 != 0 {
+                            target_display.push('*');
+                        }
+                    }
+                }
+                sym_suffix = format!(" -> {}", target_display);
             }
         }
         
@@ -169,23 +214,30 @@ fn sort_entries(entries: &mut Vec<FileEntry>) {
             else if s == ".." { 1 }
             else { 2 }
         };
+
         let rank_a = rank(&a.name_for_sort);
         let rank_b = rank(&b.name_for_sort);
 
         if rank_a != rank_b {
             return rank_a.cmp(&rank_b);
         }
+
         let clean_key = |s: &str| -> String {
-            s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
+            s.chars()
+                .filter(|c| c.is_alphanumeric())
+                .collect::<String>()
+                .to_lowercase()
         };
+
         let key_a = clean_key(&a.name_for_sort);
         let key_b = clean_key(&b.name_for_sort);
-        let cmp = key_a.cmp(&key_b);
 
-        if cmp == std::cmp::Ordering::Equal {
-            a.name_for_sort.cmp(&b.name_for_sort)
+        let compare = key_a.cmp(&key_b);
+        
+        if compare == std::cmp::Ordering::Equal {
+            b.name_for_sort.cmp(&a.name_for_sort)
         } else {
-            cmp
+            compare
         }
     });
 }
@@ -255,20 +307,25 @@ pub fn format_permissions(mode: u32, file_path: &Path) -> String {
     if mode & 0o1000 != 0 {
         perms[8] = if perms[8] == 'x' { 't' } else { 'T' };
     }
-    
     let mut perms_str: String = perms.into_iter().collect();
 
-    let has_xattr = xattr::list(file_path)
-        .map(|mut i| i.next().is_some())
+    let has_acl = xattr::list(file_path)
+        .map(|iter| {
+            iter.into_iter().any(|name| {
+                name == std::ffi::OsStr::new("system.posix_acl_access") ||
+                name == std::ffi::OsStr::new("system.posix_acl_default")
+            })
+        })
         .unwrap_or(false);
 
-    if has_xattr {
+    if has_acl {
         perms_str.push('+');
     } else {
         perms_str.push(' ');
     }
     
     format!("{}{}", file_type, perms_str)
+    
 }
 
 pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
@@ -287,15 +344,17 @@ pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
 
 pub fn format_file_date(modified_time: SystemTime) -> String {
     let current_time = SystemTime::now();
-    let local_datetime: DateTime<Local> = modified_time.into();
-    // we add this line because we have the deffernce hours in time zone in morocco
-    let local_datetime = local_datetime + Duration::from_hours(1);
+
+    let utc_datetime: DateTime<Utc> = DateTime::from(modified_time);
+    let local_datetime = utc_datetime.with_timezone(&Casablanca);
+
     let six_months_duration = Duration::from_secs(180 * 24 * 60 * 60);
 
-    let is_older_than_six_months_or_future = match current_time.duration_since(modified_time) {
-        Ok(elapsed_duration) => elapsed_duration > six_months_duration,
-        Err(_) => true,
-    };
+    let is_older_than_six_months_or_future =
+        match current_time.duration_since(modified_time) {
+            Ok(elapsed_duration) => elapsed_duration > six_months_duration,
+            Err(_) => true,
+        };
 
     if is_older_than_six_months_or_future {
         local_datetime.format("%b %e  %Y").to_string()
@@ -332,4 +391,15 @@ pub fn get_symlink_target(file_path: &Path) -> Option<String> {
 
 pub fn get_blocks(metadata: &Metadata) -> u64 {
     metadata.blocks() / 2 
+}
+
+pub fn quote_if_needed(name: &str) -> String {
+    let special_chars = [' ', '!', '"', '#', '$', '&', '\'', '(', ')', '*', ';', '<', '>', '?', '[', '\\', ']', '^', '`', '{', '|', '}', '~'];
+    
+    if name.chars().any(|c| special_chars.contains(&c)) {
+        let escaped = name.replace("'", "'\\''");
+        format!("'{}'", escaped)
+    } else {
+        name.to_string()
+    }
 }
