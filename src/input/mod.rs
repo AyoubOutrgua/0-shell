@@ -7,36 +7,54 @@ use crate::types::{ReadResult};
 pub fn read_input() -> ReadResult {
     let mut input_buffer = String::new();
 
-    enable_raw_mode().unwrap();
+    if enable_raw_mode().is_err() {
+        eprintln!("Error: change teminale mode!");
+        return ReadResult::CtrlD;
+    }
 
     loop {
-        if let Event::Key(key_event) = read().unwrap() {
+        let event = match read() {
+            Ok(event) => event,
+            Err(err) => {
+                eprintln!("read error: {}", err);
+                let _ = disable_raw_mode();
+                return ReadResult::CtrlD;
+            },
+        };
+
+        if let Event::Key(key_event) = event {
             match key_event.code {
                 KeyCode::Char(c) => {
                     if key_event.modifiers == KeyModifiers::CONTROL && c == 'd' {
-                        disable_raw_mode().unwrap();
+                        let _ = disable_raw_mode();
                         return ReadResult::CtrlD;
                     }
                     if key_event.modifiers == KeyModifiers::CONTROL && c == 'c' {
                         input_buffer.clear();
 
                         print!("\r\n");
-                        io::stdout().flush().unwrap();
+                        if let Err(err) =  io::stdout().flush() {
+                            eprintln!("Error writing to stdout: {}", err);
+                        }
 
-                        disable_raw_mode().unwrap();
+                        let _ = disable_raw_mode();
                         return ReadResult::CtrlC;
                     }
 
                     print!("{}", c);
-                    io::stdout().flush().unwrap();
+                    if let Err(err) = io::stdout().flush() {
+                        eprintln!("Error writing to stdout: {}", err);
+                    }
                     
                     input_buffer.push(c);
                 },
                 KeyCode::Enter => {
                     print!("\r\n");
-                    io::stdout().flush().unwrap();
+                    if let Err(err) =  io::stdout().flush() {
+                        eprintln!("Error writing to stdout: {}", err);
+                    }
 
-                    disable_raw_mode().unwrap();
+                    let _ = disable_raw_mode();
                     return ReadResult::Input(input_buffer);
                 },
                 _ => {}

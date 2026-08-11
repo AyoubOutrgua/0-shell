@@ -5,12 +5,11 @@ mod commands;
 mod input;
 mod helpers;
 
-use std::io;
-use std::io::Write;
+use std::io::{self, Write};
 use crate::ui::{print_welcome, display};
 use crate::parser::{handle_input};
 use crate::types::{ParseState, ReadResult, ShellState};
-use crate::input::read_input;
+use crate::input::{read_input};
 
 fn main() {
     print_welcome();
@@ -35,7 +34,9 @@ fn main() {
         while parse_state == ParseState::IncomplateQuotes
                 || parse_state == ParseState::IncomplateLineContinuation {
             print!("> ");
-            io::stdout().flush().unwrap();
+            if let Err(err) = io::stdout().flush() {
+                eprintln!("Error writing to stdout: {}", err);
+            }
 
             let extra = match read_input() {
                 ReadResult::Input(input) => input,

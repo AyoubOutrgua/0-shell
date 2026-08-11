@@ -23,5 +23,7 @@ pub fn display(shell_state: &ShellState) {
     } else {
         print!("{GREEN}{}$ {RESET}", shell_state.current_path);
     }
-    io::stdout().flush().unwrap();
+    if let Err(err) = io::stdout().flush() {
+        eprintln!("Error writing to stdout: {}", err);
+    }
 }
