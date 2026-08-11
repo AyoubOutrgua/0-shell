@@ -124,7 +124,17 @@ pub fn parse_ls(tokens: Vec<String>) -> Result<LsFlags, CommandError> {
         ));
     }
 
+    let mut end_of_flag = false;
+
     for token in tokens {
+        if token == "--".to_string() {
+            end_of_flag = true;
+            continue;
+        }
+        if end_of_flag {
+            ls.path.push(token);
+            continue;
+        }
         if token.starts_with('-') {
             for (i, c) in token.chars().enumerate() {
                 if i == 0 {

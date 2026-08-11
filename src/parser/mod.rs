@@ -12,7 +12,14 @@ pub fn handle_input(str: &mut String, shell_state: &mut ShellState) -> ParseStat
     let mut in_single_quotes = false;
     let mut in_duble_quotes = false;
     let mut current_word = String::new();
+    let mut comment = false;
     for c in str.trim().chars() {
+        if c == '#' {
+            comment = true;
+        }
+        if comment {
+            continue;
+        }
         if escaped {
             current_word.push(c);
             escaped = false;
