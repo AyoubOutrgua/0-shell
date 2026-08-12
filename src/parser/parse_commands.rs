@@ -31,8 +31,13 @@ pub fn parse_mkdir(tokens: &[String]) -> Result<(), CommandError> {
     require_arguments(tokens, "mkdir")
 }
 
-pub fn parse_cd(tokens: &[String]) -> Result<(), CommandError> {
-    if tokens.len() > 1 {
+pub fn parse_cd(tokens: &mut Vec<String>) -> Result<(), CommandError> {
+    if tokens.len() > 2 {
+        return Err(CommandError::MultiArgs(
+            format!("cd: too many arguments")
+        ));
+    }
+    if tokens.len() == 2 && tokens.remove(0) != "--" {
         return Err(CommandError::MultiArgs(
             format!("cd: too many arguments")
         ));
@@ -44,7 +49,17 @@ pub fn parse_rm(tokens: Vec<String>) -> Result<RmFlag, CommandError> {
     let mut has_r = false;
     let mut paths = Vec::new();
 
+    let mut end_of_flag = false;
+
     for token in tokens {
+        if token == "--".to_string() {
+            end_of_flag = true;
+            continue;
+        }
+        if end_of_flag {
+            paths.push(token);
+            continue;
+        }
         if token == "-r" {
             has_r = true;
         } else if token.starts_with('-') {

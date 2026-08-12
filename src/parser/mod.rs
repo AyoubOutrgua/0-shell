@@ -75,7 +75,7 @@ pub fn parse_command(mut tokens: Vec<String>) -> Result<Command, CommandError> {
             Ok(Command::Echo(tokens))
         },
         "cd" => {
-            parse_cd(&tokens)?;
+            parse_cd(&mut tokens)?;
             Ok(Command::Cd(tokens))
         },
         "ls" => {
