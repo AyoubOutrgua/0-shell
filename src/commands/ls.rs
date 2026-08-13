@@ -1,12 +1,10 @@
 use crate::types::LsFlags;
-use chrono::{DateTime,Utc};
-use chrono_tz::Africa::Casablanca;
 use std::fs::{self, Metadata};
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::path::Path;
-use std::time::{Duration, SystemTime};
 use users::{get_group_by_gid, get_user_by_uid};
-
+use std::time::{Duration, SystemTime};
+use jiff::{Timestamp, tz::TimeZone};
 
 
 struct FileEntry {
@@ -23,12 +21,6 @@ struct FileEntry {
 
 pub fn execute_ls(flags: &LsFlags) {
      let default_path = vec![String::from(".")];
-    // let targets = if flags.path.is_empty() {
-    //     &default_path
-    // } else {
-    //     &flags.path
-    // };
-
     let mut expanded_paths = Vec::new();
     for p in &flags.path {
         if p == "~" {
@@ -71,9 +63,8 @@ pub fn execute_ls(flags: &LsFlags) {
             Err(e) => errors.push((target, e)),
         }
     }
-
-    files.sort_by(|a, b| a.0.cmp(&b.0));
-    dirs.sort();
+    files.sort_by(|a, b| compare_names(&a.0, &b.0));
+    dirs.sort_by(|a, b| compare_names(a, b));
 
     for (target, e) in errors {
         let err_str = e.to_string();
@@ -208,46 +199,13 @@ fn build_file_entry(full_path: &Path, name_str: String, metadata: &Metadata, fla
 }
 
 fn sort_entries(entries: &mut Vec<FileEntry>) {
-    entries.sort_by(|a, b| {
-        let rank = |s: &str| {
-            if s == "." { 0 }
-            else if s == ".." { 1 }
-            else { 2 }
-        };
-
-        let rank_a = rank(&a.name_for_sort);
-        let rank_b = rank(&b.name_for_sort);
-
-        if rank_a != rank_b {
-            return rank_a.cmp(&rank_b);
-        }
-
-        let clean_key = |s: &str| -> String {
-            s.chars()
-                .filter(|c| c.is_alphanumeric())
-                .collect::<String>()
-                .to_lowercase()
-        };
-
-        let key_a = clean_key(&a.name_for_sort);
-        let key_b = clean_key(&b.name_for_sort);
-
-        let compare = key_a.cmp(&key_b);
-        
-        if compare == std::cmp::Ordering::Equal {
-            b.name_for_sort.cmp(&a.name_for_sort)
-        } else {
-            compare
-        }
-    });
+    entries.sort_by(|a, b| compare_names(&a.name_for_sort, &b.name_for_sort)); 
 }
 
 fn print_entries(entries: &[FileEntry], flags: &LsFlags, total_blocks: Option<u64>) {
     if flags.l {
         if let Some(total) = total_blocks {
-            if !entries.is_empty() {
                 println!("total {}", total);
-            }
         }
 
         let mut max_links = 0; let mut max_user = 0; let mut max_group = 0; let mut max_size = 0;
@@ -344,22 +302,18 @@ pub fn get_user_and_group(metadata: &Metadata) -> (String, String) {
 
 pub fn format_file_date(modified_time: SystemTime) -> String {
     let current_time = SystemTime::now();
-
-    let utc_datetime: DateTime<Utc> = DateTime::from(modified_time);
-    let local_datetime = utc_datetime.with_timezone(&Casablanca);
-
+    let timestamp = Timestamp::try_from(modified_time).unwrap_or_else(|_| Timestamp::now());
+    let local_datetime = timestamp.to_zoned(TimeZone::system());
     let six_months_duration = Duration::from_secs(180 * 24 * 60 * 60);
-
     let is_older_than_six_months_or_future =
         match current_time.duration_since(modified_time) {
             Ok(elapsed_duration) => elapsed_duration > six_months_duration,
             Err(_) => true,
         };
-
     if is_older_than_six_months_or_future {
-        local_datetime.format("%b %e  %Y").to_string()
+        local_datetime.strftime("%b %e  %Y").to_string()
     } else {
-        local_datetime.format("%b %e %H:%M").to_string()
+        local_datetime.strftime("%b %e %H:%M").to_string()
     }
 }
 
@@ -370,7 +324,6 @@ pub fn format_size(metadata: &Metadata) -> String {
         let rdev = metadata.rdev();
         let major = ((rdev >> 8) & 0xfff) | ((rdev >> 32) & 0xfffff000);
         let minor = (rdev & 0xff) | ((rdev >> 12) & 0xffffff00);
-        
         format!("{:>3}, {:>3}", major, minor)
     } else {
         metadata.len().to_string()
@@ -396,10 +349,82 @@ pub fn get_blocks(metadata: &Metadata) -> u64 {
 pub fn quote_if_needed(name: &str) -> String {
     let special_chars = [' ', '!', '"', '#', '$', '&', '\'', '(', ')', '*', ';', '<', '>', '?', '[', '\\', ']', '^', '`', '{', '|', '}', '~'];
     
-    if name.chars().any(|c| special_chars.contains(&c)) {
-        let escaped = name.replace("'", "'\\''");
-        format!("'{}'", escaped)
+    let needs_quotes = name.chars().any(|c| special_chars.contains(&c) || c.is_control());
+    
+    if !needs_quotes && !name.is_empty() {
+        return name.to_string();
+    }
+    
+    let mut result = String::new();
+    let mut in_quotes = false;
+    
+    for c in name.chars() {
+        if c == '\n' || c == '\t' || c == '\r' || c.is_control() {
+            if in_quotes {
+                result.push('\'');
+                in_quotes = false;
+            }
+            match c {
+                '\n' => result.push_str("$'\\n'"),
+                '\t' => result.push_str("$'\\t'"),
+                '\r' => result.push_str("$'\\r'"),
+                _ => result.push_str(&format!("$'\\x{:02x}'", c as u8)),
+            }
+        } else if c == '\'' {
+            if in_quotes {
+                result.push('\'');
+                in_quotes = false;
+            }
+            result.push_str("\\'");
+        } else {
+            if !in_quotes {
+                result.push('\'');
+                in_quotes = true;
+            }
+            result.push(c);
+        }
+    }
+    
+    if in_quotes {
+        result.push('\'');
+    }
+    
+    if result.is_empty() {
+        return "''".to_string();
+    }
+    
+    result
+}
+
+fn compare_names(a: &str, b: &str) -> std::cmp::Ordering {
+    let rank = |s: &str| {
+        if s == "." { 0 }
+        else if s == ".." { 1 }
+        else { 2 }
+    };
+
+    let rank_a = rank(a);
+    let rank_b = rank(b);
+
+    if rank_a != rank_b {
+        return rank_a.cmp(&rank_b);
+    }
+
+    let clean_key = |s: &str| -> String {
+        s.chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect::<String>()
+            .to_lowercase()
+    };
+
+    let key_a = clean_key(a);
+    let key_b = clean_key(b);
+
+    let compare = key_a.cmp(&key_b);
+    
+    if compare == std::cmp::Ordering::Equal {
+        b.cmp(a)
     } else {
-        name.to_string()
+        compare
     }
 }
