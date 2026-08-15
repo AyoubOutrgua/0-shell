@@ -18,11 +18,11 @@ pub fn execute_cp(cp: CpArgs) {
                     let new_path = destination_path.join(name);
                     copy(&item, &new_path);
                 } else {
-                    println!("cp: invalid source '{}'", item);
+                    eprintln!("cp: invalid source '{}'", item);
                 }
             }
         } else {
-            println!("unsupported destination");
+            eprintln!("unsupported destination");
         }
     } else {
         copy_to_file(source, destination_path)
@@ -35,14 +35,14 @@ fn copy(source: &str, destination: &Path) {
 
     if let (Ok(src), Ok(dst)) = (src, dst) {
         if src == dst {
-            println!("cp: '{}' and '{}' are the same", source, destination.display());
+            eprintln!("cp: '{}' and '{}' are the same", source, destination.display());
             return;
         }
     }
 
     match std::fs::copy(source, destination) {
         Ok(_) => (),
-        Err(err) => println!("cp: '{}' {}", destination.display(), format_error(&err)),
+        Err(err) => eprintln!("cp: '{}' {}", destination.display(), format_error(&err)),
     }
 }
 
@@ -52,8 +52,8 @@ fn copy_to_file(source: Vec<String>, destination: &Path) {
             copy(source_file, destination);
         }
     } else if !destination.is_dir() {
-        println!("cp: destination '{}' is not a directory", destination.display());
+        eprintln!("cp: destination '{}' is not a directory", destination.display());
     } else {
-        println!("cp: too many arguments");
+        eprintln!("cp: too many arguments");
     }
 }

@@ -13,17 +13,11 @@ pub fn execute_rm(rm: RmFlag) {
 
                         match Path::new(&path).components().last() {
                             Some(Component::CurDir | Component::ParentDir) => {
-                                println!(
-                                    "rm: refusing to remove '.' or '..' directory: skipping '{}'",
-                                    path
-                                );
+                                eprintln!("rm: refusing to remove '.' or '..' directory: skipping '{}'", path );
                                 continue 'paths;
                             }
                             Some(Component::RootDir) => {
-                                println!(
-                                    "rm: refusing to remove '/' directory: skipping '{}'",
-                                    path
-                                );
+                                eprintln!("rm: refusing to remove '/' directory: skipping '{}'", path );
                                 continue 'paths;
                             }
                             _ => {}
@@ -31,11 +25,11 @@ pub fn execute_rm(rm: RmFlag) {
 
                         match std::fs::remove_dir_all(&path) {
                             Ok(_) => (),
-                            Err(err) => println!("rm: '{}' {}", path, format_error(&err)),
+                            Err(err) => eprintln!("rm: '{}' {}", path, format_error(&err)),
                         }
                     }
                 },
-                Err(err) => println!("rm: '{}': {}", path, format_error(&err)),
+                Err(err) => eprintln!("rm: '{}': {}", path, format_error(&err)),
             }
 
         } else {
@@ -47,6 +41,6 @@ pub fn execute_rm(rm: RmFlag) {
 fn remove_file(path: String) {
     match std::fs::remove_file(&path) {
         Ok(_) => (),
-        Err(err) => println!("rm: '{}' {}", path, format_error(&err)),
+        Err(err) => eprintln!("rm: '{}' {}", path, format_error(&err)),
     }
 }

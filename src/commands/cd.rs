@@ -17,7 +17,7 @@ pub fn execute_cd(tokens: Vec<String>, shell_state: &mut ShellState) {
             println!("{}",old_path);
             return;
         }
-        if path == "~" || path == "--" {
+        if path == "~" || path == "--" || path == "$HOME" {
             if let Ok(home) = get_home() {
                 execute(&home, shell_state);
             }
@@ -26,11 +26,6 @@ pub fn execute_cd(tokens: Vec<String>, shell_state: &mut ShellState) {
             if let Ok(home) = get_home() {
                 let new_path = format!("{}/{}", home, rest);
                 execute(&new_path, shell_state);
-            }
-            return;
-        } else if path == "$HOME" {
-            if let Ok(home) = get_home() {
-                execute(&home, shell_state);
             }
             return;
         } else if let Some(rest) = path.strip_prefix("$HOME/") {
@@ -54,10 +49,10 @@ fn execute(path: &str, shell_state: &mut ShellState) {
                     shell_state.old_path = shell_state.current_path.clone();
                     shell_state.current_path = path.display().to_string();
                 },
-                Err(err) => println!("{}", format_error(&err)),
+                Err(err) => eprintln!("{}", format_error(&err)),
             }
         },
-        Err(err) => println!("cd: '{}' {}", path, format_error(&err)),
+        Err(err) => eprintln!("cd: '{}' {}", path, format_error(&err)),
     }
 }
 
@@ -65,7 +60,7 @@ fn get_home() -> Result<String, ()> {
     match std::env::var("HOME") {
         Ok(home) => Ok(home),
         Err(_) => {
-            println!("cd: HOME not set");
+            eprintln!("cd: HOME not set");
             Err(())
         }
     }

@@ -21,7 +21,7 @@ pub fn parse_exit(mut tokens: Vec<String>) -> Result<i32, CommandError> {
         },
         Err(_) => {
             println!("exit");
-            println!("exit: '{}' numeric argument required", first_args);
+            eprintln!("exit: '{}' numeric argument required", first_args);
             return Ok(2);
         }
     }

@@ -55,12 +55,11 @@ pub fn handle_input(str: &mut String, shell_state: &mut ShellState) -> ParseStat
     if in_single_quotes || in_duble_quotes {
         return ParseState::IncomplateQuotes;
     }
-    // println!("======================================");
-    // println!("{:?}",tokens);
-    // println!("======================================");
+
+    
     match parse_command(tokens) {
         Ok(cmd) => execute(cmd, shell_state),
-        Err(err) => println!("{}", err),
+        Err(err) => eprintln!("{}", err),
     }
     ParseState::Complete
 }

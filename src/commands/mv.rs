@@ -18,11 +18,11 @@ pub fn execute_mv(mv: MvArgs) {
                     let new_path = destination_path.join(name);
                     rename(&item, &new_path);
                 } else {
-                    println!("mv: invalid source '{}'", item);
+                    eprintln!("mv: invalid source '{}'", item);
                 }
             }
         } else {
-            println!("unsupported destination");
+            eprintln!("unsupported destination");
         }
     } else {
         move_to_file(source, destination_path)
@@ -35,14 +35,14 @@ fn rename(source: &str, destination: &Path) {
 
     if let (Ok(src), Ok(dst)) = (src, dst) {
         if src == dst {
-            println!("mv: '{}' and '{}' are the same", source, destination.display());
+            eprintln!("mv: '{}' and '{}' are the same", source, destination.display());
             return;
         }
     }
 
     match std::fs::rename(source, destination) {
         Ok(_) => (),
-        Err(err) => println!("mv: '{}' {}", destination.display(), format_error(&err)),
+        Err(err) => eprintln!("mv: '{}' {}", destination.display(), format_error(&err)),
     }
 }
 
@@ -52,8 +52,8 @@ fn move_to_file(source: Vec<String>, destination: &Path) {
             rename(source_file, destination);
         }
     } else if !destination.is_dir() {
-        println!("cp: destination '{}' is not a directory", destination.display());
+        eprintln!("cp: destination '{}' is not a directory", destination.display());
     } else {
-        println!("mv: too many arguments");
+        eprintln!("mv: too many arguments");
     }
 }
