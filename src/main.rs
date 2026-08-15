@@ -12,8 +12,8 @@ use crate::types::{ParseState, ReadResult, ShellState};
 use crate::input::{read_input};
 
 fn main() {
-    let x = print_welcome();
-    println!("x => {:?}", x);
+    print_welcome();
+
     let mut shell_state = ShellState::new();
     
     'main_loop: loop {

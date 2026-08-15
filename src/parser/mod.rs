@@ -14,17 +14,27 @@ pub fn handle_input(str: &mut String, shell_state: &mut ShellState) -> ParseStat
     let mut current_word = String::new();
     let mut comment = false;
     for c in str.trim().chars() {
-        if c == '#' {
-            comment = true;
-        }
         if comment {
             continue;
         }
         if escaped {
-            current_word.push(c);
+            if in_duble_quotes {
+                match c {
+                    '"' | '\\' | '$' | '`' => current_word.push(c),
+                    _ => {
+                        current_word.push('\\');
+                        current_word.push(c);
+                    }
+                }
+            } else {
+                current_word.push(c);
+            }
+
             escaped = false;
         } else if c == '\\' && !in_single_quotes {
             escaped = true;
+        } else if c == '#' && !in_duble_quotes && !in_single_quotes{
+            comment = true;
         } else if in_duble_quotes && c == '\"'{
             in_duble_quotes = false;
         } else if c == '\"' && !in_single_quotes {
@@ -55,7 +65,6 @@ pub fn handle_input(str: &mut String, shell_state: &mut ShellState) -> ParseStat
     if in_single_quotes || in_duble_quotes {
         return ParseState::IncomplateQuotes;
     }
-
     
     match parse_command(tokens) {
         Ok(cmd) => execute(cmd, shell_state),
