@@ -52,7 +52,7 @@ fn move_to_file(source: Vec<String>, destination: &Path) {
             rename(source_file, destination);
         }
     } else if !destination.is_dir() {
-        eprintln!("cp: destination '{}' is not a directory", destination.display());
+        eprintln!("mv: destination '{}' is not a directory", destination.display());
     } else {
         eprintln!("mv: too many arguments");
     }

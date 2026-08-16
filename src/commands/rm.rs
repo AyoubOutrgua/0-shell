@@ -7,10 +7,9 @@ pub fn execute_rm(rm: RmFlag) {
         if rm.r {
             match std::fs::metadata(&path) {
                 Ok(metadata) => {
-                    if metadata.is_file() {
-                        remove_file(path);
-                    } else if metadata.is_dir() {
 
+                     if metadata.is_dir() {
+                        
                         match Path::new(&path).components().last() {
                             Some(Component::CurDir | Component::ParentDir) => {
                                 eprintln!("rm: refusing to remove '.' or '..' directory: skipping '{}'", path );
@@ -27,6 +26,8 @@ pub fn execute_rm(rm: RmFlag) {
                             Ok(_) => (),
                             Err(err) => eprintln!("rm: '{}' {}", path, format_error(&err)),
                         }
+                    } else {
+                        remove_file(path);
                     }
                 },
                 Err(err) => eprintln!("rm: '{}': {}", path, format_error(&err)),
