@@ -20,7 +20,7 @@ struct FileEntry {
 }
 
 pub fn execute_ls(flags: &LsFlags) {
-     let default_path = vec![String::from(".")];
+    let default_path = vec![String::from(".")];
     let mut expanded_paths = Vec::new();
     for p in &flags.path {
         if p == "~" {
@@ -104,10 +104,35 @@ pub fn execute_ls(flags: &LsFlags) {
                 let paths_to_check = [(".", String::from(".")), ("..", String::from(".."))];
                 for (rel_path, name_str) in paths_to_check {
                     let full_path = Path::new(target_path).join(rel_path);
-                    if let Ok(metadata) = fs::symlink_metadata(&full_path) {
-                        let (entry, blocks) = build_file_entry(&full_path, name_str, &metadata, flags);
-                        file_entries.push(entry);
-                        total_blocks += blocks;
+                    
+                    match fs::symlink_metadata(&full_path) {
+                        Ok(metadata) => {
+                            let (entry, blocks) = build_file_entry(&full_path, name_str, &metadata, flags);
+                            file_entries.push(entry);
+                            total_blocks += blocks;
+                        }
+                        Err(e) => {
+                            let err_str = e.to_string();
+                            let clean_err = err_str.split(" (os error").next().unwrap_or(&err_str);
+                            eprintln!("ls: cannot access '{}': {}", full_path.display(), clean_err);
+                            
+                            let mut display = quote_if_needed(&name_str);
+                            if flags.f {
+                                display.push('/');
+                            }
+
+                            file_entries.push(FileEntry {
+                                name_for_sort: name_str.clone(),
+                                display_name: display,
+                                perms: if flags.l { String::from("d?????????") } else { String::new() },
+                                links: if flags.l { String::from("?") } else { String::new() },
+                                user: if flags.l { String::from("?") } else { String::new() },
+                                group: if flags.l { String::from("?") } else { String::new() },
+                                size: if flags.l { String::from("?") } else { String::new() },
+                                date: if flags.l { String::from("?") } else { String::new() },
+                                sym_suffix: String::new(),
+                            });
+                        }
                     }
                 }
             }
@@ -116,14 +141,33 @@ pub fn execute_ls(flags: &LsFlags) {
                 let name_str = entry.file_name().to_string_lossy().to_string();
                 if !name_str.starts_with('.') || flags.a {
                     let full_path = entry.path();
-                    if let Ok(metadata) = fs::symlink_metadata(&full_path) {
-                        let (entry, blocks) = build_file_entry(&full_path, name_str, &metadata, flags);
-                        file_entries.push(entry);
-                        total_blocks += blocks;
+                    
+                    match fs::symlink_metadata(&full_path) {
+                        Ok(metadata) => {
+                            let (entry, blocks) = build_file_entry(&full_path, name_str, &metadata, flags);
+                            file_entries.push(entry);
+                            total_blocks += blocks;
+                        }
+                        Err(e) => {
+                            let err_str = e.to_string();
+                            let clean_err = err_str.split(" (os error").next().unwrap_or(&err_str);
+                            eprintln!("ls: cannot access '{}': {}", full_path.display(), clean_err);
+                            
+                            file_entries.push(FileEntry {
+                                name_for_sort: name_str.clone(),
+                                display_name: quote_if_needed(&name_str),
+                                perms: if flags.l { String::from("-?????????") } else { String::new() },
+                                links: if flags.l { String::from("?") } else { String::new() },
+                                user: if flags.l { String::from("?") } else { String::new() },
+                                group: if flags.l { String::from("?") } else { String::new() },
+                                size: if flags.l { String::from("?") } else { String::new() },
+                                date: if flags.l { String::from("?") } else { String::new() },
+                                sym_suffix: String::new(),
+                            });
+                        }
                     }
                 }
             }
-
             sort_entries(&mut file_entries);
             print_entries(&file_entries, flags, Some(total_blocks));
         }
